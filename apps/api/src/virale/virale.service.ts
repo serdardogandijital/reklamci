@@ -73,14 +73,23 @@ export class ViraleService {
   async generateCarousel(topic: string, slides = 5) {
     const result = await this.askClaude(
       `Instagram carousel içeriği oluştur. Konu: "${topic}", slayt sayısı: ${slides}.
-JSON formatı:
+SADECE şu JSON'ı döndür (markdown yok, açıklama yok):
 {
   "topic": string,
-  "slides": [{ "slideNumber": number, "headline": string, "body": string, "cta": string|null }],
+  "theme": { "bg": "#hex", "bg2": "#hex", "text": "#hex", "accent": "#hex" },
+  "slides": [{
+    "slideNumber": number,
+    "type": "cover" | "content" | "cta",
+    "headline": string,   // kısa, vurucu (max ~7 kelime)
+    "body": string,       // 1-2 cümle, max ~140 karakter
+    "cta": string | null  // sadece son slaytta dolu
+  }],
   "caption": string,
   "hashtags": string[]
 }
-Türkçe yaz, her slayt kısa ve dikkat çekici olsun.`,
+Kurallar: İlk slayt "cover" (merak uyandıran kapak), son slayt "cta", arası "content".
+Tema renkleri konuya/sektöre uygun ve birbiriyle uyumlu olsun (bg→bg2 gradient, text okunaklı, accent canlı).
+Türkçe yaz. headline ve body KISA olsun — slayta sığacak.`,
     );
     return result ?? mockCarousel(topic, slides);
   }

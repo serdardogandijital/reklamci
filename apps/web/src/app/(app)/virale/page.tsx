@@ -19,10 +19,178 @@ import {
   Users,
   ChevronDown,
   Settings,
+  ChevronLeft,
+  ChevronRight,
+  Download,
 } from 'lucide-react';
+import { toPng } from 'html-to-image';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/app';
 import { Spinner } from '@/components/ui/Spinner';
+
+// ─── Carousel: gerçek Instagram slaytı tasarımı + PNG export ───
+interface CarouselSlide {
+  slideNumber?: number;
+  type?: 'cover' | 'content' | 'cta';
+  headline?: string;
+  body?: string;
+  cta?: string | null;
+  // geriye dönük uyumluluk
+  title?: string;
+  content?: string;
+}
+interface CarouselData {
+  topic?: string;
+  theme?: { bg?: string; bg2?: string; text?: string; accent?: string };
+  slides?: CarouselSlide[];
+  caption?: string;
+  hashtags?: string[];
+}
+
+function CarouselResult({ data }: { data: CarouselData }) {
+  const slides = data.slides ?? [];
+  const [idx, setIdx] = useState(0);
+  const slideRef = useRef<HTMLDivElement>(null);
+  if (!slides.length) return null;
+
+  const theme = {
+    bg: data.theme?.bg ?? '#4f46e5',
+    bg2: data.theme?.bg2 ?? '#7c3aed',
+    text: data.theme?.text ?? '#ffffff',
+    accent: data.theme?.accent ?? '#fbbf24',
+  };
+  const s = slides[idx];
+  const headline = s.headline ?? s.title ?? '';
+  const body = s.body ?? s.content ?? '';
+  const type = s.type ?? (idx === 0 ? 'cover' : idx === slides.length - 1 ? 'cta' : 'content');
+
+  async function download(all = false) {
+    const node = slideRef.current;
+    if (!node) return;
+    const targets = all ? slides.map((_, i) => i) : [idx];
+    const cur = idx;
+    for (const i of targets) {
+      if (all) {
+        setIdx(i);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true });
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `${(data.topic ?? 'carousel').slice(0, 20)}-slayt-${i + 1}.png`;
+      a.click();
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (all) setIdx(cur);
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Slayt (1:1 Instagram) */}
+      <div className="flex justify-center">
+        <div
+          ref={slideRef}
+          className="relative flex aspect-square w-[300px] flex-col justify-between overflow-hidden rounded-2xl p-6 shadow-xl"
+          style={{
+            background: `linear-gradient(135deg, ${theme.bg}, ${theme.bg2})`,
+            color: theme.text,
+          }}
+        >
+          <div className="flex items-center justify-between text-xs opacity-80">
+            <span className="font-semibold">{data.topic ?? 'reklamcı.ai'}</span>
+            <span
+              className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+              style={{ background: theme.accent, color: '#1a1a1a' }}
+            >
+              {idx + 1}/{slides.length}
+            </span>
+          </div>
+
+          <div className="flex flex-1 flex-col justify-center py-3">
+            {type === 'cta' && (
+              <div className="mb-2 h-1 w-10 rounded-full" style={{ background: theme.accent }} />
+            )}
+            <h3
+              className={`font-black leading-tight ${type === 'cover' ? 'text-2xl' : 'text-xl'}`}
+              style={type === 'cover' ? { color: theme.accent } : undefined}
+            >
+              {headline}
+            </h3>
+            {body && <p className="mt-2 text-sm leading-snug opacity-90">{body}</p>}
+            {s.cta && (
+              <div
+                className="mt-4 inline-block self-start rounded-full px-4 py-2 text-sm font-bold"
+                style={{ background: theme.accent, color: '#1a1a1a' }}
+              >
+                {s.cta} →
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between text-[10px] opacity-70">
+            <span>@{data.topic ? 'reklamci.ai' : 'reklamci.ai'}</span>
+            {type !== 'cta' && <span>kaydır →</span>}
+          </div>
+        </div>
+      </div>
+
+      {/* Gezinme */}
+      <div className="flex items-center justify-center gap-3">
+        <button
+          onClick={() => setIdx((i) => Math.max(0, i - 1))}
+          disabled={idx === 0}
+          className="rounded-full bg-white/10 p-1.5 transition-colors hover:bg-white/20 disabled:opacity-30"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <div className="flex gap-1.5">
+          {slides.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setIdx(i)}
+              className={`h-1.5 rounded-full transition-all ${
+                i === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/30'
+              }`}
+            />
+          ))}
+        </div>
+        <button
+          onClick={() => setIdx((i) => Math.min(slides.length - 1, i + 1))}
+          disabled={idx === slides.length - 1}
+          className="rounded-full bg-white/10 p-1.5 transition-colors hover:bg-white/20 disabled:opacity-30"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* İndir + caption */}
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <button
+          onClick={() => download(false)}
+          className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-white/20"
+        >
+          <Download className="h-3.5 w-3.5" /> Bu slaytı indir
+        </button>
+        <button
+          onClick={() => download(true)}
+          className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-brand-700"
+        >
+          <Download className="h-3.5 w-3.5" /> Tümünü indir (PNG)
+        </button>
+      </div>
+
+      {data.caption && (
+        <div className="rounded-lg bg-white/5 p-3 text-xs text-white/70">
+          <span className="font-semibold text-white/85">Açıklama: </span>
+          {data.caption}
+          {data.hashtags?.length ? (
+            <div className="mt-1 text-brand-300">{data.hashtags.join(' ')}</div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface Tool {
   id: string;
@@ -50,24 +218,7 @@ const TOOLS: Tool[] = [
     placeholder: 'Carousel konusu (örn: kahve demleme ipuçları)',
     endpoint: '/virale/carousel',
     buildPayload: (input) => ({ topic: input, slides: 6 }),
-    render: (data) => {
-      const d = data as { slides?: Array<{ title: string; content: string }> };
-      if (!d.slides?.length) return null;
-      return (
-        <div className="flex gap-3 overflow-x-auto pb-1">
-          {d.slides.map((s, i) => (
-            <div
-              key={i}
-              className="min-w-[170px] rounded-xl bg-gradient-to-br from-brand-500 to-purple-600 p-4 text-white shadow-md"
-            >
-              <div className="mb-1 text-[11px] font-semibold opacity-70">Slayt {i + 1}</div>
-              <div className="text-sm font-semibold">{s.title}</div>
-              <div className="mt-1 text-xs opacity-80">{s.content}</div>
-            </div>
-          ))}
-        </div>
-      );
-    },
+    render: (data) => <CarouselResult data={data as CarouselData} />,
   },
   {
     id: 'analyze',

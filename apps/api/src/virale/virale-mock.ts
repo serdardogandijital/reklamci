@@ -6,13 +6,23 @@
 export function mockCarousel(topic: string, slides = 5) {
   return {
     topic,
+    theme: { bg: '#4f46e5', bg2: '#7c3aed', text: '#ffffff', accent: '#fbbf24' },
     slides: Array.from({ length: slides }, (_, i) => ({
       slideNumber: i + 1,
-      headline: `${topic} -- Slayt ${i + 1}`,
-      body: `Bu slayta ${topic} hakkinda ilgi cekici bir bilgi ya da ipucu yer aliyor.`,
-      cta: i === slides - 1 ? 'Kaydet & Paylas!' : null,
+      type: i === 0 ? 'cover' : i === slides - 1 ? 'cta' : 'content',
+      headline:
+        i === 0
+          ? `${topic} hakkında bilmen gereken ${slides} şey`
+          : i === slides - 1
+            ? 'Kaydet, sonra unutma!'
+            : `${i}. İpucu`,
+      body:
+        i === slides - 1
+          ? 'Bu içeriği beğendiysen kaydet ve profilini takip et.'
+          : `${topic} ile ilgili ${i + 1}. dikkat çekici bilgi burada yer alıyor.`,
+      cta: i === slides - 1 ? 'Kaydet & Paylaş' : null,
     })),
-    caption: `${topic} hakkinda bilmen gereken ${slides} sey. Kaydet, sonra unutma!`,
+    caption: `${topic} hakkında bilmen gereken ${slides} şey. Kaydet, sonra unutma!`,
     hashtags: [`#${topic.replace(/\s+/g, '')}`, '#instagram', '#icerik', '#dijital'],
   };
 }
