@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Layers,
   Film,
@@ -15,6 +15,10 @@ import {
   Image as ImageIcon,
   Link2,
   Mic,
+  Images,
+  Users,
+  ChevronDown,
+  Settings,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/app';
@@ -120,14 +124,19 @@ const TOOLS: Tool[] = [
     endpoint: '/virale/reels-ideas',
     buildPayload: (input) => ({ niche: input }),
     render: (data) => {
-      const d = data as { ideas?: Array<string | { title?: string; hook?: string; format?: string }> };
+      const d = data as {
+        ideas?: Array<string | { title?: string; hook?: string; format?: string }>;
+      };
       if (!d.ideas?.length) return null;
       return (
         <ul className="flex flex-col gap-2">
           {d.ideas.map((idea, i) => {
             const obj = typeof idea === 'object' ? idea : null;
             return (
-              <li key={i} className="flex items-start gap-2 rounded-lg bg-white/5 p-3 text-sm text-white/85">
+              <li
+                key={i}
+                className="flex items-start gap-2 rounded-lg bg-white/5 p-3 text-sm text-white/85"
+              >
                 <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-pink-500/20 text-xs font-bold text-pink-300">
                   {i + 1}
                 </span>
@@ -135,7 +144,9 @@ const TOOLS: Tool[] = [
                   {obj ? (
                     <>
                       <span className="font-semibold text-white">{obj.title}</span>
-                      {obj.hook && <span className="block text-xs text-white/60">Hook: {obj.hook}</span>}
+                      {obj.hook && (
+                        <span className="block text-xs text-white/60">Hook: {obj.hook}</span>
+                      )}
                       {obj.format && <span className="block text-xs text-white/50">{obj.format}</span>}
                     </>
                   ) : (
@@ -163,7 +174,9 @@ const TOOLS: Tool[] = [
       const d = data as { score?: number; strengths?: string[]; improvements?: string[] };
       return (
         <div className="text-sm text-white/80">
-          {d.score != null && <p className="mb-2 font-semibold text-brand-300">Genel puan: {d.score}/10</p>}
+          {d.score != null && (
+            <p className="mb-2 font-semibold text-brand-300">Genel puan: {d.score}/10</p>
+          )}
           {d.strengths?.map((s, i) => (
             <p key={`s${i}`}>✓ {s}</p>
           ))}
@@ -242,7 +255,12 @@ const TOOLS: Tool[] = [
     endpoint: '/virale/reels-feedback',
     buildPayload: (input) => ({ text: input }),
     render: (data) => {
-      const d = data as { overall?: string; hookScore?: number; ctaScore?: number; suggestions?: string[] };
+      const d = data as {
+        overall?: string;
+        hookScore?: number;
+        ctaScore?: number;
+        suggestions?: string[];
+      };
       return (
         <div className="flex flex-col gap-3">
           {d.overall && <p className="text-sm leading-relaxed text-white/85">{d.overall}</p>}
@@ -281,17 +299,71 @@ interface ThreadItem {
 }
 
 export default function ViralePage() {
-  const { activeAccountId } = useAppStore();
+  const { activeAccountId, accounts, setAccounts, setActiveAccountId } = useAppStore();
+  const account = (Array.isArray(accounts) ? accounts : []).find((a) => a.id === activeAccountId);
+
+  // Global header bu rotada gizli; hesapları burada yükle (store'u doldur)
+  const { data: accData } = useQuery({
+    queryKey: ['instagram-accounts'],
+    queryFn: () =>
+      api.get('/instagram/accounts').then((r) => {
+        const d = r.data;
+        return Array.isArray(d) ? d : (d?.accounts ?? d?.data ?? []);
+      }),
+  });
+  useEffect(() => {
+    if (Array.isArray(accData)) {
+      setAccounts(accData);
+      if (accData.length > 0 && !activeAccountId) setActiveAccountId(accData[0].id);
+    }
+  }, [accData, activeAccountId, setAccounts, setActiveAccountId]);
 
   const [input, setInput] = useState('');
-  const [activeTool, setActiveTool] = useState<Tool>(TOOLS[2]); // varsayılan: Reels Fikirleri
+  const [activeTool, setActiveTool] = useState<Tool>(TOOLS[2]);
   const [thread, setThread] = useState<ThreadItem[]>([]);
-  const [gallery, setGallery] = useState<ThreadItem[]>([]); // üretilen içerikler arşivi
+  const [gallery, setGallery] = useState<ThreadItem[]>([]);
   const [tab, setTab] = useState<'agent' | 'gallery' | 'followed'>('agent');
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const run = useMutation({
+    mutationFn: (vars: { tool: Tool; text: string }) =>
+      api.post(vars.tool.endpoint, vars.tool.buildPayload(vars.text, activeAccountId)),
+    onSuccess: (res, vars) => {
+      const item: ThreadItem = { role: 'ai', toolId: vars.tool.id, data: res.data };
+      setThread((p) => [...p, item]);
+      setGallery((g) => [item, ...g]);
+    },
+    onError: (_e, vars) => {
+      setThread((p) => [
+        ...p,
+        { role: 'ai', toolId: vars.tool.id, text: 'Üzgünüm, üretemedim. Tekrar dene.' },
+      ]);
+    },
+  });
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [thread, run.isPending]);
+
+  function send(tool: Tool, text: string) {
+    if (tool.needsInput && !text.trim()) {
+      inputRef.current?.focus();
+      return;
+    }
+    setThread((p) => [...p, { role: 'user', text: text.trim() || `${tool.title} çalıştırıldı` }]);
+    setInput('');
+    run.mutate({ tool, text: text.trim() });
+  }
+
+  function onCardClick(tool: Tool) {
+    setActiveTool(tool);
+    if (!tool.needsInput) send(tool, '');
+    else if (input.trim()) send(tool, input);
+    else inputRef.current?.focus();
+  }
 
   function pickTool(tool: Tool) {
     setActiveTool(tool);
@@ -299,10 +371,15 @@ export default function ViralePage() {
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
+  function newChat() {
+    setThread([]);
+    setInput('');
+    setTab('agent');
+  }
+
   function startDictation() {
-    const SR = (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any })
-      .SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
+    const w = window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any };
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SR) {
       alert('Tarayıcın sesli girişi desteklemiyor.');
       return;
@@ -325,145 +402,142 @@ export default function ViralePage() {
     inputRef.current?.focus();
   }
 
-  const run = useMutation({
-    mutationFn: (vars: { tool: Tool; text: string }) =>
-      api.post(vars.tool.endpoint, vars.tool.buildPayload(vars.text, activeAccountId)),
-    onSuccess: (res, vars) => {
-      const item: ThreadItem = { role: 'ai', toolId: vars.tool.id, data: res.data };
-      setThread((p) => [...p, item]);
-      setGallery((g) => [item, ...g]);
-    },
-    onError: (_e, vars) => {
-      setThread((p) => [...p, { role: 'ai', toolId: vars.tool.id, text: 'Üzgünüm, üretemedim. Tekrar dene.' }]);
-    },
-  });
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [thread, run.isPending]);
-
-  function send(tool: Tool, text: string) {
-    if (tool.needsInput && !text.trim()) {
-      inputRef.current?.focus();
-      return;
-    }
-    setThread((p) => [
-      ...p,
-      { role: 'user', text: text.trim() || `${tool.title} çalıştırıldı` },
-    ]);
-    setInput('');
-    run.mutate({ tool, text: text.trim() });
-  }
-
-  function onCardClick(tool: Tool) {
-    setActiveTool(tool);
-    if (!tool.needsInput) {
-      send(tool, '');
-    } else if (input.trim()) {
-      send(tool, input);
-    } else {
-      inputRef.current?.focus();
-    }
-  }
-
   const started = thread.length > 0;
 
+  const navItems = [
+    { id: 'agent' as const, label: 'AI Agent', icon: Sparkles },
+    { id: 'gallery' as const, label: 'Galeri', icon: Images },
+    { id: 'followed' as const, label: 'Takip Edilenler', icon: Users },
+  ];
+
+  // Tam tuval: layout bu rotada global header + padding'i gizler.
+  // ikon rayı (global) + reklamcı paneli üstten başlar, header sadece içeriğin üstünde.
   return (
-    <div className="-m-6 flex h-[calc(100vh-3.5rem)] overflow-hidden bg-[#0e0e13] text-white">
-      {/* ── Tek içerik alanı (global menü dışında ikinci menü yok) ── */}
-      <div className="flex flex-1 flex-col">
-        {/* Üst sekme çubuğu — eski 2. menünün yerleri, ikinci sidebar yerine yatay */}
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-2.5">
-          <div className="flex items-center gap-1">
-            {(['agent', 'gallery', 'followed'] as const).map((id) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                  tab === id ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white/80'
-                }`}
-              >
-                {id === 'agent' ? 'AI Agent' : id === 'gallery' ? 'Galeri' : 'Takip Edilenler'}
-              </button>
-            ))}
-          </div>
+    <div className="flex h-full overflow-hidden bg-[#0e0e13] text-white">
+      {/* ── Sol panel (reklamcı) ── */}
+      <aside className="hidden w-60 flex-shrink-0 flex-col border-r border-white/10 bg-[#0b0b10] md:flex">
+        <div className="px-5 pb-3 pt-5">
+          <span className="text-2xl font-black italic tracking-tight">
+            reklamcı<span className="text-brand-400">.ai</span>
+          </span>
+        </div>
+        <div className="px-3">
           <button
-            onClick={() => {
-              setThread([]);
-              setInput('');
-              setTab('agent');
-            }}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-white/70 transition-colors hover:bg-white/10"
+            onClick={newChat}
+            className="w-full rounded-lg border border-white/10 bg-white/5 py-2 text-sm text-white/70 transition-colors hover:bg-white/10"
           >
-            <Plus className="h-4 w-4" /> Yeni sohbet
+            Yeni sohbet
           </button>
         </div>
+        <nav className="mt-3 flex flex-col gap-0.5 px-3">
+          {navItems.map((it) => (
+            <button
+              key={it.id}
+              onClick={() => setTab(it.id)}
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+                tab === it.id
+                  ? 'bg-white/10 font-medium text-white'
+                  : 'text-white/60 hover:bg-white/5'
+              }`}
+            >
+              <it.icon className={`h-4 w-4 ${tab === it.id ? 'text-brand-300' : ''}`} />
+              {it.label}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-5 px-5 text-xs font-semibold uppercase tracking-wide text-white/35">
+          Sohbetler
+        </div>
+        <div className="mt-2 px-3">
+          <button
+            onClick={() => setTab('agent')}
+            className="flex w-full items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm text-white/80"
+          >
+            <Plus className="h-4 w-4 text-white/50" /> {started ? 'Geçerli sohbet' : 'Yeni Sohbet'}
+          </button>
+        </div>
+      </aside>
 
-        {/* İçerik */}
+      {/* ── İçerik sütunu ── */}
+      <div className="flex flex-1 flex-col">
+        {/* Header (yalnızca içeriğin üstünde) */}
+        <header className="flex h-14 flex-shrink-0 items-center justify-between border-b border-white/10 px-6">
+          <button className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-purple-600 text-[11px]">
+              {account?.username?.[0]?.toUpperCase() ?? 'R'}
+            </span>
+            @{account?.username ?? 'hesap_yok'}
+            <ChevronDown className="h-4 w-4 text-white/40" />
+          </button>
+          <button className="text-white/40 transition-colors hover:text-white/70">
+            <Settings className="h-5 w-5" />
+          </button>
+        </header>
+
+        {/* Kaydırılabilir içerik */}
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {tab === 'agent' &&
             (!started ? (
-            <div className="mx-auto max-w-4xl">
-              <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white/60">
-                BETA
-              </span>
-              <h1 className="mt-3 text-3xl font-bold">Neler yapabilir?</h1>
-              <p className="mt-2 max-w-2xl text-white/55">
-                Ajan Instagram hesabın hakkında her şeyi bilir: tüm içerik, istatistik, kitle ve
-                trendler. Tıpkı senin profiline özel bilgi tabanı olan bir ChatGPT gibi.
-              </p>
-
-              <div className="mt-6 grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {TOOLS.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => onCardClick(t)}
-                    className="group flex flex-col rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left transition-all hover:border-white/20 hover:bg-white/[0.06]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <t.icon className={`h-5 w-5 ${t.iconColor}`} />
-                      <span className="font-semibold">{t.title}</span>
-                      {t.top && (
-                        <span className="ml-auto rounded-md bg-fuchsia-500/80 px-1.5 py-0.5 text-[10px] font-bold">
-                          TOP
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1.5 text-sm text-white/50">{t.description}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="mx-auto flex max-w-3xl flex-col gap-4">
-              {thread.map((item, i) =>
-                item.role === 'user' ? (
-                  <div key={i} className="flex justify-end">
-                    <div className="max-w-[80%] rounded-2xl bg-brand-600 px-4 py-2.5 text-sm">
-                      {item.text}
-                    </div>
-                  </div>
-                ) : (
-                  <div key={i} className="flex justify-start">
-                    <div className="max-w-[92%] rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                      {item.text ? (
-                        <p className="text-sm text-white/85">{item.text}</p>
-                      ) : (
-                        TOOLS.find((t) => t.id === item.toolId)?.render(item.data)
-                      )}
-                    </div>
-                  </div>
-                ),
-              )}
-              {run.isPending && (
-                <div className="flex justify-start">
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                    <Spinner size="sm" className="text-white" />
-                  </div>
+              <div className="mx-auto max-w-4xl">
+                <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white/60">
+                  BETA
+                </span>
+                <h1 className="mt-3 text-3xl font-bold">Neler yapabilir?</h1>
+                <p className="mt-2 max-w-2xl text-white/55">
+                  Ajan Instagram hesabın hakkında her şeyi bilir: tüm içerik, istatistik, kitle ve
+                  trendler. Tıpkı senin profiline özel bilgi tabanı olan bir ChatGPT gibi.
+                </p>
+                <div className="mt-6 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {TOOLS.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => onCardClick(t)}
+                      className="group flex flex-col rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left transition-all hover:border-white/20 hover:bg-white/[0.06]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <t.icon className={`h-5 w-5 ${t.iconColor}`} />
+                        <span className="font-semibold">{t.title}</span>
+                        {t.top && (
+                          <span className="ml-auto rounded-md bg-fuchsia-500/80 px-1.5 py-0.5 text-[10px] font-bold">
+                            TOP
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-sm text-white/50">{t.description}</p>
+                    </button>
+                  ))}
                 </div>
-              )}
-              <div ref={bottomRef} />
-            </div>
+              </div>
+            ) : (
+              <div className="mx-auto flex max-w-3xl flex-col gap-4">
+                {thread.map((item, i) =>
+                  item.role === 'user' ? (
+                    <div key={i} className="flex justify-end">
+                      <div className="max-w-[80%] rounded-2xl bg-brand-600 px-4 py-2.5 text-sm">
+                        {item.text}
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={i} className="flex justify-start">
+                      <div className="max-w-[92%] rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                        {item.text ? (
+                          <p className="text-sm text-white/85">{item.text}</p>
+                        ) : (
+                          TOOLS.find((t) => t.id === item.toolId)?.render(item.data)
+                        )}
+                      </div>
+                    </div>
+                  ),
+                )}
+                {run.isPending && (
+                  <div className="flex justify-start">
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                      <Spinner size="sm" className="text-white" />
+                    </div>
+                  </div>
+                )}
+                <div ref={bottomRef} />
+              </div>
             ))}
 
           {tab === 'gallery' &&
@@ -499,109 +573,106 @@ export default function ViralePage() {
 
         {/* Alt sohbet kutusu — sadece AI Agent sekmesinde */}
         {tab === 'agent' && (
-        <div className="border-t border-white/10 px-6 py-4">
-          <div className="relative mx-auto max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-            {/* Araç seçim menüsü */}
-            {toolMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setToolMenuOpen(false)} />
-                <div className="absolute bottom-[64px] left-3 z-20 w-72 overflow-hidden rounded-xl border border-white/10 bg-[#16161d] shadow-2xl">
-                  <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-white/40">
-                    Araç seç
+          <div className="flex-shrink-0 border-t border-white/10 px-6 py-4">
+            <div className="relative mx-auto max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+              {toolMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setToolMenuOpen(false)} />
+                  <div className="absolute bottom-[64px] left-3 z-20 w-72 overflow-hidden rounded-xl border border-white/10 bg-[#16161d] shadow-2xl">
+                    <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-white/40">
+                      Araç seç
+                    </div>
+                    {TOOLS.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => pickTool(t)}
+                        className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-white/5 ${
+                          t.id === activeTool.id ? 'bg-white/5 text-white' : 'text-white/70'
+                        }`}
+                      >
+                        <t.icon className={`h-4 w-4 ${t.iconColor}`} />
+                        {t.title}
+                        {t.id === activeTool.id && (
+                          <span className="ml-auto text-xs text-brand-300">●</span>
+                        )}
+                      </button>
+                    ))}
                   </div>
-                  {TOOLS.map((t) => (
-                    <button
-                      key={t.id}
-                      onClick={() => pickTool(t)}
-                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-white/5 ${
-                        t.id === activeTool.id ? 'bg-white/5 text-white' : 'text-white/70'
-                      }`}
-                    >
-                      <t.icon className={`h-4 w-4 ${t.iconColor}`} />
-                      {t.title}
-                      {t.id === activeTool.id && <span className="ml-auto text-xs text-brand-300">●</span>}
-                    </button>
-                  ))}
+                </>
+              )}
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={onImageSelected} />
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    send(activeTool, input);
+                  }
+                }}
+                placeholder={activeTool.needsInput ? activeTool.placeholder : 'Ne bilmek istersin?'}
+                className="max-h-32 w-full resize-none bg-transparent text-sm text-white placeholder:text-white/35 outline-none"
+              />
+              <div className="mt-2 flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-white/40">
+                  <button
+                    title="Araç seç"
+                    onClick={() => setToolMenuOpen((o) => !o)}
+                    className={`rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70 ${
+                      toolMenuOpen ? 'bg-white/10 text-brand-300' : ''
+                    }`}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                  </button>
+                  <button
+                    title="Yeni sohbet"
+                    onClick={newChat}
+                    className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                  <button
+                    title="Görsel yükle"
+                    onClick={() => fileRef.current?.click()}
+                    className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                  >
+                    <ImageIcon className="h-4 w-4" />
+                  </button>
+                  <button
+                    title="Bağlantı analizi"
+                    onClick={() => {
+                      const analyze = TOOLS.find((t) => t.id === 'analyze');
+                      if (analyze) pickTool(analyze);
+                    }}
+                    className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                  >
+                    <Link2 className="h-4 w-4" />
+                  </button>
+                  <span className="ml-1 hidden text-xs text-white/40 sm:inline">
+                    Araç: <span className="text-white/70">{activeTool.title}</span>
+                  </span>
                 </div>
-              </>
-            )}
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onImageSelected} />
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  send(activeTool, input);
-                }
-              }}
-              placeholder={activeTool.needsInput ? activeTool.placeholder : 'Ne bilmek istersin?'}
-              className="max-h-32 w-full resize-none bg-transparent text-sm text-white placeholder:text-white/35 outline-none"
-            />
-            <div className="mt-2 flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-white/40">
-                <button
-                  title="Araç seç"
-                  onClick={() => setToolMenuOpen((o) => !o)}
-                  className={`rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70 ${
-                    toolMenuOpen ? 'bg-white/10 text-brand-300' : ''
-                  }`}
-                >
-                  <Sparkles className="h-4 w-4" />
-                </button>
-                <button
-                  title="Yeni sohbet"
-                  onClick={() => {
-                    setThread([]);
-                    setInput('');
-                    setToolMenuOpen(false);
-                  }}
-                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-                <button
-                  title="Görsel yükle"
-                  onClick={() => fileRef.current?.click()}
-                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
-                >
-                  <ImageIcon className="h-4 w-4" />
-                </button>
-                <button
-                  title="Bağlantı analizi"
-                  onClick={() => {
-                    const analyze = TOOLS.find((t) => t.id === 'analyze');
-                    if (analyze) pickTool(analyze);
-                  }}
-                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
-                >
-                  <Link2 className="h-4 w-4" />
-                </button>
-                <span className="ml-1 hidden text-xs text-white/40 sm:inline">
-                  Araç: <span className="text-white/70">{activeTool.title}</span>
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  title="Sesli giriş"
-                  onClick={startDictation}
-                  className="rounded-lg p-1.5 text-white/40 transition-colors hover:bg-white/10 hover:text-white/70"
-                >
-                  <Mic className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => send(activeTool, input)}
-                  disabled={run.isPending || (activeTool.needsInput && !input.trim())}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white transition-colors hover:bg-brand-700 disabled:opacity-40"
-                >
-                  <Send className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    title="Sesli giriş"
+                    onClick={startDictation}
+                    className="rounded-lg p-1.5 text-white/40 transition-colors hover:bg-white/10 hover:text-white/70"
+                  >
+                    <Mic className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => send(activeTool, input)}
+                    disabled={run.isPending || (activeTool.needsInput && !input.trim())}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white transition-colors hover:bg-brand-700 disabled:opacity-40"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
         )}
       </div>
     </div>
