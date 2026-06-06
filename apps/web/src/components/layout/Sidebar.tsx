@@ -18,8 +18,9 @@ import { cn } from '@/lib/cn';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/automations', icon: Zap, label: 'Automations' },
-  { href: '/ai-agent', icon: Bot, label: 'AI Agent' },
+  // Geçici olarak pasif (kullanıcı isteği) — geri açmak için yorumu kaldır:
+  // { href: '/automations', icon: Zap, label: 'Automations' },
+  // { href: '/ai-agent', icon: Bot, label: 'AI Agent' },
   { href: '/virale', icon: Eye, label: 'Virale' },
   { href: '/growth', icon: TrendingUp, label: 'Growth' },
   { href: '/inbox', icon: MessageSquare, label: 'Inbox' },

@@ -104,22 +104,7 @@ export default function DashboardPage() {
         <h2 className="mb-4 text-base font-semibold text-slate-700">Hızlı Erişim</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            {
-              title: 'Yeni Otomasyon',
-              desc: 'Keyword chatbot veya flow oluştur',
-              href: '/automations',
-              color: 'bg-brand-50 hover:bg-brand-100',
-              icon: Zap,
-              textColor: 'text-brand-700',
-            },
-            {
-              title: 'AI Agent',
-              desc: 'AI ajanını eğit ve devreye al',
-              href: '/ai-agent',
-              color: 'bg-purple-50 hover:bg-purple-100',
-              icon: Users,
-              textColor: 'text-purple-700',
-            },
+            // Otomasyon ve AI Agent geçici olarak pasif (kullanıcı isteği)
             {
               title: 'İçerik Üret',
               desc: 'Virale araçlarıyla içerik oluştur',
