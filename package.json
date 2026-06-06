@@ -1,0 +1,28 @@
+{
+  "name": "reklamci",
+  "version": "0.1.0",
+  "private": true,
+  "description": "reklamci.ai - Instagram otomasyon + AI agent + CRM platformu",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @reklamci/db generate",
+    "db:migrate": "pnpm --filter @reklamci/db migrate",
+    "db:push": "pnpm --filter @reklamci/db push",
+    "db:studio": "pnpm --filter @reklamci/db studio",
+    "docker:up": "docker compose -f docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f docker/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "prettier": "^3.4.2"
+  }
+}

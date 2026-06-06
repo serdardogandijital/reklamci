@@ -1,0 +1,23 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: false }),
+  );
+  app.enableCors({
+    origin: [process.env.WEB_URL ?? 'http://localhost:3100'],
+    credentials: true,
+  });
+
+  const port = Number(process.env.API_PORT ?? 4100);
+  await app.listen(port);
+  // eslint-disable-next-line no-console
+  console.log(`🚀 reklamci API çalışıyor: http://localhost:${port}/api`);
+}
+bootstrap();

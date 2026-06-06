@@ -1,0 +1,37 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './auth/auth.module';
+import { WorkspaceModule } from './workspace/workspace.module';
+import { InstagramModule } from './instagram/instagram.module';
+import { AiAgentModule } from './ai-agent/ai-agent.module';
+import { AutomationsModule } from './automations/automations.module';
+import { BroadcastsModule } from './broadcasts/broadcasts.module';
+import { ContactsModule } from './contacts/contacts.module';
+import { InboxModule } from './inbox/inbox.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { GrowthModule } from './growth/growth.module';
+import { ViraleModule } from './virale/virale.module';
+import { HealthController } from './health.controller';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    EventEmitterModule.forRoot(),
+    PrismaModule,
+    AuthModule,
+    WorkspaceModule,
+    InstagramModule,
+    AiAgentModule,
+    AutomationsModule,
+    BroadcastsModule,
+    ContactsModule,
+    InboxModule,
+    AnalyticsModule,
+    GrowthModule,
+    ViraleModule,
+  ],
+  controllers: [HealthController],
+})
+export class AppModule {}

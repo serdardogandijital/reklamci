@@ -1,0 +1,502 @@
+// reklamci.ai — Instagram otomasyon + AI agent + CRM
+// pgvector kullanır (knowledge base embedding araması için)
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// ─────────────────────────────────────────────────────────────
+// Kullanıcı & Workspace
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String?
+  name         String?
+  avatarUrl    String?
+  provider     AuthProvider @default(EMAIL)
+  providerId   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships WorkspaceMember[]
+  ownedWorkspaces Workspace[] @relation("WorkspaceOwner")
+}
+
+enum AuthProvider {
+  EMAIL
+  GOOGLE
+  FACEBOOK
+}
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  ownerId   String
+  owner     User     @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members           WorkspaceMember[]
+  instagramAccounts InstagramAccount[]
+  apiKeys           ApiKey[]
+  subscription      Subscription?
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now())
+
+  @@unique([workspaceId, userId])
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model ApiKey {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  keyHash     String    @unique
+  prefix      String
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+}
+
+// ─────────────────────────────────────────────────────────────
+// Instagram hesabı (Meta Graph API bağlantısı)
+// ─────────────────────────────────────────────────────────────
+
+model InstagramAccount {
+  id              String   @id @default(uuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  igUserId        String   @unique   // Instagram Business/Creator user id
+  username        String
+  name            String?
+  profilePicUrl   String?
+  bio             String?
+  followersCount  Int?
+
+  // Meta token (şifrelenerek saklanmalı)
+  accessToken     String
+  tokenExpiresAt  DateTime?
+  facebookPageId  String?
+
+  status          AccountStatus @default(CONNECTED)
+  connectedAt     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contacts        Contact[]
+  conversations   Conversation[]
+  automations     Automation[]
+  broadcasts      Broadcast[]
+  aiAgent         AiAgent?
+  growthTools     GrowthTool[]
+  analyticsEvents AnalyticsEvent[]
+  posts           IgPost[]
+}
+
+enum AccountStatus {
+  CONNECTED
+  TOKEN_EXPIRED
+  DISCONNECTED
+}
+
+// IG gönderileri (Virale içerik analizi + comment otomasyonu için)
+model IgPost {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  igMediaId   String   @unique
+  mediaType   String?  // IMAGE, VIDEO, CAROUSEL_ALBUM, REELS
+  caption     String?
+  permalink   String?
+  thumbnailUrl String?
+  likeCount   Int?
+  commentsCount Int?
+  postedAt    DateTime?
+  fetchedAt   DateTime @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────
+// CRM — Kontaklar
+// ─────────────────────────────────────────────────────────────
+
+model Contact {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  igScopedId  String   // IGSID — IG kullanıcı kimliği (sayfa-kapsamlı)
+  username    String?
+  name        String?
+  profilePicUrl String?
+
+  tags        ContactTag[]
+  fields      Json?    // özel alanlar (CRM)
+  optedInAt   DateTime?
+  lastSeenAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  conversation Conversation?
+  broadcastRecipients BroadcastRecipient[]
+
+  @@unique([accountId, igScopedId])
+  @@index([accountId])
+}
+
+model ContactTag {
+  id        String   @id @default(uuid())
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag       String
+  createdAt DateTime @default(now())
+
+  @@unique([contactId, tag])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Inbox — Konuşmalar & Mesajlar
+// ─────────────────────────────────────────────────────────────
+
+model Conversation {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contactId   String   @unique
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  status      ConversationStatus @default(OPEN)
+  aiEnabled   Boolean  @default(true)   // AI agent bu konuşmayı yönetsin mi
+  lastMessageAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  messages    Message[]
+
+  @@index([accountId, status])
+}
+
+enum ConversationStatus {
+  OPEN
+  SNOOZED
+  CLOSED
+  NEEDS_HUMAN
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  direction   MessageDirection
+  sender      MessageSender
+  type        MessageType @default(TEXT)
+  text        String?
+  attachments Json?       // medya url'leri
+  igMessageId String?     // Meta tarafından dönen mid
+  createdAt   DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageSender {
+  CONTACT
+  AI_AGENT
+  HUMAN_OPERATOR
+  AUTOMATION
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  STORY_REPLY
+  STORY_MENTION
+  TEMPLATE
+}
+
+// ─────────────────────────────────────────────────────────────
+// AI Agent + Knowledge Base (pgvector)
+// ─────────────────────────────────────────────────────────────
+
+model AiAgent {
+  id          String   @id @default(uuid())
+  accountId   String   @unique
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  name        String   @default("AI Agent")
+  enabled     Boolean  @default(false)
+  role        String?  // sistem rolü / persona
+  tone        String?  // ses tonu
+  instructions String? // ek talimatlar
+  language    String   @default("tr")
+  handoffKeywords String[] @default([]) // insana devret tetikleyicileri
+
+  trainingStatus TrainingStatus @default(PENDING)
+  trainedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  documents   KnowledgeDocument[]
+}
+
+enum TrainingStatus {
+  PENDING
+  ANALYZING       // account analysis
+  BUILDING_KB     // knowledge base creation
+  TRAINING        // ai agent training
+  READY
+  FAILED
+}
+
+model KnowledgeDocument {
+  id        String   @id @default(uuid())
+  agentId   String
+  agent     AiAgent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  title     String
+  source    KnowledgeSource @default(MANUAL)
+  rawText   String   @db.Text
+  createdAt DateTime @default(now())
+
+  chunks    KnowledgeChunk[]
+}
+
+enum KnowledgeSource {
+  MANUAL
+  FILE
+  IG_PROFILE
+  IG_CONTENT
+  IG_CHATS
+  URL
+}
+
+model KnowledgeChunk {
+  id         String   @id @default(uuid())
+  documentId String
+  document   KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    String   @db.Text
+  embedding  Unsupported("vector(1536)")?
+  createdAt  DateTime @default(now())
+
+  @@index([documentId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Automations — Flow engine
+// ─────────────────────────────────────────────────────────────
+
+model Automation {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  name        String
+  type        AutomationType @default(FLOW)
+  enabled     Boolean  @default(false)
+
+  // Tetikleyici
+  triggerType TriggerType
+  triggerConfig Json     // { keywords: [], postId, matchMode, ... }
+
+  // Akış (node-based flow JSON) ya da basit cevap
+  flow        Json?
+
+  // istatistik
+  usersCount  Int      @default(0)
+  conversions Int      @default(0)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  runs        AutomationRun[]
+
+  @@index([accountId, enabled])
+}
+
+enum AutomationType {
+  FLOW          // görsel flow builder
+  KEYWORD       // basit keyword chatbot
+}
+
+enum TriggerType {
+  DM_KEYWORD        // gelen DM'de keyword
+  COMMENT_TO_DM     // gönderi yorumunda keyword -> DM
+  STORY_REPLY       // story yanıtı
+  STORY_MENTION     // story bahsi
+  WELCOME           // ilk mesaj
+  DEFAULT_REPLY     // eşleşme yoksa
+}
+
+model AutomationRun {
+  id           String   @id @default(uuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  contactIgId  String
+  status       RunStatus @default(STARTED)
+  converted    Boolean  @default(false)
+  startedAt    DateTime @default(now())
+  finishedAt   DateTime?
+
+  @@index([automationId])
+}
+
+enum RunStatus {
+  STARTED
+  COMPLETED
+  FAILED
+}
+
+// ─────────────────────────────────────────────────────────────
+// Broadcasts — Toplu mesaj
+// ─────────────────────────────────────────────────────────────
+
+model Broadcast {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  name        String
+  status      BroadcastStatus @default(DRAFT)
+  message     Json     // metin + medya + butonlar
+  segment     Json?    // hedef filtresi (tag, alan vb.)
+  scheduledAt DateTime?
+  sentAt      DateTime?
+
+  sentCount   Int      @default(0)
+  deliveredCount Int   @default(0)
+  readCount   Int      @default(0)
+  failedCount Int      @default(0)
+
+  createdAt   DateTime @default(now())
+  recipients  BroadcastRecipient[]
+
+  @@index([accountId, status])
+}
+
+enum BroadcastStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+}
+
+model BroadcastRecipient {
+  id          String   @id @default(uuid())
+  broadcastId String
+  broadcast   Broadcast @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  contactId   String
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status      DeliveryStatus @default(PENDING)
+  error       String?
+  sentAt      DateTime?
+
+  @@unique([broadcastId, contactId])
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+// ─────────────────────────────────────────────────────────────
+// Growth tools — Gamification, welcome buttons, referral, auto-reply
+// ─────────────────────────────────────────────────────────────
+
+model GrowthTool {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  type        GrowthToolType
+  name        String
+  enabled     Boolean  @default(false)
+  config      Json
+  stats       Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([accountId, type])
+}
+
+enum GrowthToolType {
+  GAMIFICATION
+  AUTO_REPLY_COMMENT
+  WELCOME_BUTTONS
+  REFERRAL_LINK
+}
+
+// ─────────────────────────────────────────────────────────────
+// Analytics
+// ─────────────────────────────────────────────────────────────
+
+model AnalyticsEvent {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  type        String   // contact_created, conversion, message_sent, ...
+  refId       String?  // automation/broadcast id
+  value       Float?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([accountId, type, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Abonelik / Plan
+// ─────────────────────────────────────────────────────────────
+
+model Subscription {
+  id          String   @id @default(uuid())
+  workspaceId String   @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  plan        PlanType @default(FREE)
+  status      SubscriptionStatus @default(ACTIVE)
+  aiCredits   Int      @default(0)
+  trialEndsAt DateTime?
+  renewsAt    DateTime?
+  provider    String?  // stripe / iyzico
+  externalId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum PlanType {
+  FREE
+  PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+}
