@@ -15,9 +15,6 @@ import {
   Image as ImageIcon,
   Link2,
   Mic,
-  MessageSquarePlus,
-  Images,
-  Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/app';
@@ -289,6 +286,8 @@ export default function ViralePage() {
   const [input, setInput] = useState('');
   const [activeTool, setActiveTool] = useState<Tool>(TOOLS[2]); // varsayılan: Reels Fikirleri
   const [thread, setThread] = useState<ThreadItem[]>([]);
+  const [gallery, setGallery] = useState<ThreadItem[]>([]); // üretilen içerikler arşivi
+  const [tab, setTab] = useState<'agent' | 'gallery' | 'followed'>('agent');
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -330,7 +329,9 @@ export default function ViralePage() {
     mutationFn: (vars: { tool: Tool; text: string }) =>
       api.post(vars.tool.endpoint, vars.tool.buildPayload(vars.text, activeAccountId)),
     onSuccess: (res, vars) => {
-      setThread((p) => [...p, { role: 'ai', toolId: vars.tool.id, data: res.data }]);
+      const item: ThreadItem = { role: 'ai', toolId: vars.tool.id, data: res.data };
+      setThread((p) => [...p, item]);
+      setGallery((g) => [item, ...g]);
     },
     onError: (_e, vars) => {
       setThread((p) => [...p, { role: 'ai', toolId: vars.tool.id, text: 'Üzgünüm, üretemedim. Tekrar dene.' }]);
@@ -369,47 +370,39 @@ export default function ViralePage() {
 
   return (
     <div className="-m-6 flex h-[calc(100vh-3.5rem)] overflow-hidden bg-[#0e0e13] text-white">
-      {/* ── İkincil sol panel ── */}
-      <aside className="hidden w-60 flex-shrink-0 flex-col border-r border-white/10 bg-[#0b0b10] md:flex">
-        <div className="px-5 pb-3 pt-5">
-          <span className="text-2xl font-black italic tracking-tight">
-            reklamcı<span className="text-brand-400">.ai</span>
-          </span>
-        </div>
-        <div className="px-3">
-          <button
-            onClick={() => setThread([])}
-            className="w-full rounded-lg border border-white/10 bg-white/5 py-2 text-sm text-white/70 transition-colors hover:bg-white/10"
-          >
-            Yeni sohbet
-          </button>
-        </div>
-        <nav className="mt-3 flex flex-col gap-0.5 px-3">
-          <button className="flex items-center gap-2.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium">
-            <Sparkles className="h-4 w-4 text-brand-300" /> AI Agent
-          </button>
-          <button className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5">
-            <Images className="h-4 w-4" /> Galeri
-          </button>
-          <button className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5">
-            <Users className="h-4 w-4" /> Takip Edilenler
-          </button>
-        </nav>
-        <div className="mt-5 px-5 text-xs font-semibold uppercase tracking-wide text-white/35">
-          Sohbetler
-        </div>
-        <div className="mt-2 px-3">
-          <button className="flex w-full items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm text-white/80">
-            <MessageSquarePlus className="h-4 w-4 text-white/50" /> Yeni Sohbet
-          </button>
-        </div>
-      </aside>
-
-      {/* ── Ana alan ── */}
+      {/* ── Tek içerik alanı (global menü dışında ikinci menü yok) ── */}
       <div className="flex flex-1 flex-col">
+        {/* Üst sekme çubuğu — eski 2. menünün yerleri, ikinci sidebar yerine yatay */}
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-2.5">
+          <div className="flex items-center gap-1">
+            {(['agent', 'gallery', 'followed'] as const).map((id) => (
+              <button
+                key={id}
+                onClick={() => setTab(id)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  tab === id ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white/80'
+                }`}
+              >
+                {id === 'agent' ? 'AI Agent' : id === 'gallery' ? 'Galeri' : 'Takip Edilenler'}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => {
+              setThread([]);
+              setInput('');
+              setTab('agent');
+            }}
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-white/70 transition-colors hover:bg-white/10"
+          >
+            <Plus className="h-4 w-4" /> Yeni sohbet
+          </button>
+        </div>
+
         {/* İçerik */}
         <div className="flex-1 overflow-y-auto px-6 py-6">
-          {!started ? (
+          {tab === 'agent' &&
+            (!started ? (
             <div className="mx-auto max-w-4xl">
               <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white/60">
                 BETA
@@ -471,10 +464,41 @@ export default function ViralePage() {
               )}
               <div ref={bottomRef} />
             </div>
+            ))}
+
+          {tab === 'gallery' &&
+            (gallery.length === 0 ? (
+              <div className="mx-auto max-w-3xl py-20 text-center text-white/40">
+                Henüz içerik üretilmedi. AI Agent sekmesinde bir araç çalıştır.
+              </div>
+            ) : (
+              <div className="mx-auto grid max-w-4xl grid-cols-1 gap-3 md:grid-cols-2">
+                {gallery.map((item, i) => {
+                  const t = TOOLS.find((x) => x.id === item.toolId);
+                  return (
+                    <div key={i} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                      {t && (
+                        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-white/50">
+                          <t.icon className={`h-4 w-4 ${t.iconColor}`} />
+                          {t.title}
+                        </div>
+                      )}
+                      {t?.render(item.data)}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+
+          {tab === 'followed' && (
+            <div className="mx-auto max-w-3xl py-20 text-center text-white/40">
+              Takip edilen hesaplar burada görünecek.
+            </div>
           )}
         </div>
 
-        {/* Alt sohbet kutusu */}
+        {/* Alt sohbet kutusu — sadece AI Agent sekmesinde */}
+        {tab === 'agent' && (
         <div className="border-t border-white/10 px-6 py-4">
           <div className="relative mx-auto max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
             {/* Araç seçim menüsü */}
@@ -578,6 +602,7 @@ export default function ViralePage() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
