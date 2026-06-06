@@ -21,11 +21,11 @@ const navItems = [
   // Geçici olarak pasif (kullanıcı isteği) — geri açmak için yorumu kaldır:
   // { href: '/automations', icon: Zap, label: 'Automations' },
   // { href: '/ai-agent', icon: Bot, label: 'AI Agent' },
+  // { href: '/inbox', icon: MessageSquare, label: 'Inbox' },
+  // { href: '/broadcasts', icon: Send, label: 'Broadcasts' },
   { href: '/virale', icon: Eye, label: 'Virale' },
   { href: '/growth', icon: TrendingUp, label: 'Growth' },
-  { href: '/inbox', icon: MessageSquare, label: 'Inbox' },
   { href: '/contacts', icon: Users, label: 'Contacts' },
-  { href: '/broadcasts', icon: Send, label: 'Broadcasts' },
   { href: '/analytics', icon: BarChart2, label: 'Analytics' },
   { href: '/settings', icon: Settings, label: 'Settings' },
 ];
