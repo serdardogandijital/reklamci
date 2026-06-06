@@ -23,3 +23,9 @@ packages/db/prisma/*.db
 
 # build
 *.tsbuildinfo
+node_modules/
+dist/
+.next/
+.turbo/
+e2e/shots/
+e2e/node_modules/

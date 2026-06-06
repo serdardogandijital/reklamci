@@ -149,3 +149,4 @@ Playwright ile: signup→login→dashboard→IG mock bağla→automation oluştu
 ## PAKET İSTEKLERİ (agent'lar buraya yazar)
 - web: `recharts` (analytics grafik için) — orchestrator kurabilir
 - web: `reactflow` (flow builder için, opsiyonel) — orchestrator kurabilir
+- api: `@nestjs/bullmq` (automation flow delay queue için) — orchestrator kurabilir

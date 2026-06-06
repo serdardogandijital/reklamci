@@ -1,0 +1,125 @@
+/**
+ * IntegrationBridge — event ile gelen giden mesajları gerçek transport'a bağlar.
+ *
+ * Tüm modüller cevabı 'ai.reply.ready' event'i ile yayar; gönderim sorumluluğu
+ * burada TEK ELDEN toplanır:
+ *  - OUTBOUND Message kaydı (kaynağa göre doğru sender)
+ *  - conversation.lastMessageAt güncelle
+ *  - InstagramService.sendMessage ile gönder (mock'ta loglar)
+ *
+ * Ayrıca:
+ *  - 'automation.handled' → o konuşma için AI cevabını bastırır (çift cevap önleme)
+ *  - 'automation.comment.reply' → yorum yanıtı (public/private) gönderir
+ */
+import { Injectable, Logger } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
+import { MessageSender } from '@reklamci/db';
+import { PrismaService } from '../prisma/prisma.service';
+import { InstagramService } from './instagram.service';
+
+interface ReplyReadyEvent {
+  accountId: string;
+  recipientIgsid: string;
+  conversationId?: string;
+  text: string;
+  source?: 'ai' | 'automation' | 'human' | 'broadcast';
+}
+
+interface CommentReplyEvent {
+  accountId: string;
+  commentId: string;
+  privateText?: string;
+  publicText?: string;
+}
+
+const SENDER_MAP: Record<string, MessageSender> = {
+  ai: MessageSender.AI_AGENT,
+  automation: MessageSender.AUTOMATION,
+  human: MessageSender.HUMAN_OPERATOR,
+  broadcast: MessageSender.AUTOMATION,
+};
+
+@Injectable()
+export class IntegrationBridge {
+  private readonly logger = new Logger(IntegrationBridge.name);
+
+  // conversationId -> bastırma bitiş zamanı (ms). automation.handled sonrası AI susar.
+  private readonly suppressed = new Map<string, number>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly instagram: InstagramService,
+  ) {}
+
+  @OnEvent('automation.handled')
+  onAutomationHandled(payload: { conversationId?: string }) {
+    if (payload?.conversationId) {
+      this.suppressed.set(payload.conversationId, Date.now() + 5000);
+    }
+  }
+
+  @OnEvent('ai.reply.ready')
+  async onReplyReady(evt: ReplyReadyEvent) {
+    try {
+      // Çift cevap önleme: bir automation bu konuşmayı yönettiyse AI cevabını atla
+      if (evt.source === 'ai' && evt.conversationId) {
+        const until = this.suppressed.get(evt.conversationId);
+        if (until && until > Date.now()) {
+          this.logger.log(
+            `[bridge] AI cevabı bastırıldı (automation yönetti) — conv=${evt.conversationId}`,
+          );
+          return;
+        }
+      }
+
+      // Konuşmayı çöz: önce conversationId, yoksa accountId + recipientIgsid
+      let conversationId = evt.conversationId;
+      if (!conversationId) {
+        const conv = await this.prisma.conversation.findFirst({
+          where: { accountId: evt.accountId, contact: { igScopedId: evt.recipientIgsid } },
+          select: { id: true },
+        });
+        conversationId = conv?.id;
+      }
+
+      // Konuşma varsa OUTBOUND mesajı yaz + lastMessageAt güncelle
+      if (conversationId) {
+        const sender = SENDER_MAP[evt.source ?? 'ai'] ?? MessageSender.AI_AGENT;
+        await this.prisma.message.create({
+          data: {
+            conversationId,
+            direction: 'OUTBOUND',
+            sender,
+            type: 'TEXT',
+            text: evt.text,
+          },
+        });
+        await this.prisma.conversation.update({
+          where: { id: conversationId },
+          data: { lastMessageAt: new Date() },
+        });
+      }
+
+      // Gerçek/mock gönderim
+      await this.instagram.sendMessage(evt.accountId, evt.recipientIgsid, { text: evt.text });
+    } catch (err) {
+      this.logger.error('[bridge] ai.reply.ready işlenemedi', err as Error);
+    }
+  }
+
+  @OnEvent('automation.comment.reply')
+  async onCommentReply(evt: CommentReplyEvent) {
+    try {
+      if (evt.publicText) {
+        await this.instagram.replyToComment(evt.accountId, evt.commentId, evt.publicText);
+      }
+      if (evt.privateText) {
+        await this.instagram.sendPrivateReplyToComment(evt.accountId, evt.commentId, {
+          text: evt.privateText,
+        });
+      }
+    } catch (err) {
+      this.logger.error('[bridge] automation.comment.reply işlenemedi', err as Error);
+    }
+  }
+}

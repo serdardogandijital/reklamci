@@ -1,5 +1,20 @@
 import { Module } from '@nestjs/common';
+import { InstagramService } from './instagram.service';
+import { InstagramController } from './instagram.controller';
+import { IntegrationBridge } from './integration.bridge';
 
-// NOT: Instagram OAuth + Webhook + mesaj gönderme servisi agent tarafından doldurulacak.
-@Module({})
+/**
+ * InstagramModule — Meta Graph API entegrasyonu.
+ *
+ * PrismaService @Global olduğu için ayrıca import gerekmez.
+ * EventEmitter2 global olarak EventEmitterModule.forRoot() ile kayıtlı.
+ *
+ * InstagramService export edilir; AiAgent, Automations, Inbox gibi modüller
+ * `imports: [InstagramModule]` ile bu servisi tüketebilir.
+ */
+@Module({
+  controllers: [InstagramController],
+  providers: [InstagramService, IntegrationBridge],
+  exports: [InstagramService],
+})
 export class InstagramModule {}

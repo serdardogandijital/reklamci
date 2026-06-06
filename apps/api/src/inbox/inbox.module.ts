@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { InboxController } from './inbox.controller';
+import { InboxService } from './inbox.service';
 
-// NOT: Inbox (konuşma/mesaj) modülü agent tarafından doldurulacak.
-@Module({})
+@Module({
+  controllers: [InboxController],
+  providers: [InboxService],
+  exports: [InboxService],
+})
 export class InboxModule {}

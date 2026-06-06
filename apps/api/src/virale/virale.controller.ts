@@ -1,0 +1,100 @@
+/**
+ * Virale controller.
+ * AI içerik üretimi — Meta izni gerekmez.
+ */
+
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  BadRequestException,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser, AuthUser } from '../auth/current-user.decorator';
+import { ViraleService } from './virale.service';
+import {
+  CarouselDto,
+  ReelsIdeasDto,
+  ContentPlanDto,
+  AnalyzeDto,
+  ProfileOptDto,
+  ReelsFeedbackDto,
+} from './virale.dto';
+
+@Controller('virale')
+@UseGuards(JwtAuthGuard)
+export class ViraleController {
+  constructor(private readonly viraleSvc: ViraleService) {}
+
+  /** POST /api/virale/carousel — Carousel slaytları üret */
+  @Post('carousel')
+  @HttpCode(HttpStatus.OK)
+  async carousel(
+    @Body() dto: CarouselDto,
+    @CurrentUser() _user: AuthUser,
+  ) {
+    if (!dto.topic) throw new BadRequestException('topic zorunlu.');
+    return this.viraleSvc.generateCarousel(dto.topic, dto.slides ?? 5);
+  }
+
+  /** POST /api/virale/reels-ideas — Reels fikirleri */
+  @Post('reels-ideas')
+  @HttpCode(HttpStatus.OK)
+  async reelsIdeas(
+    @Body() dto: ReelsIdeasDto,
+    @CurrentUser() _user: AuthUser,
+  ) {
+    if (!dto.niche) throw new BadRequestException('niche zorunlu.');
+    return this.viraleSvc.generateReelsIdeas(dto.niche);
+  }
+
+  /** POST /api/virale/content-plan — Aylık içerik planı */
+  @Post('content-plan')
+  @HttpCode(HttpStatus.OK)
+  async contentPlan(
+    @Body() dto: ContentPlanDto,
+    @CurrentUser() _user: AuthUser,
+  ) {
+    if (!dto.niche) throw new BadRequestException('niche zorunlu.');
+    return this.viraleSvc.generateContentPlan(dto.niche, dto.days ?? 30);
+  }
+
+  /** POST /api/virale/analyze — İçerik analizi */
+  @Post('analyze')
+  @HttpCode(HttpStatus.OK)
+  async analyze(
+    @Body() dto: AnalyzeDto,
+    @CurrentUser() _user: AuthUser,
+  ) {
+    if (!dto.url && !dto.text) {
+      throw new BadRequestException('url veya text zorunlu.');
+    }
+    return this.viraleSvc.analyzeContent(dto.url, dto.text);
+  }
+
+  /** POST /api/virale/profile-optimization — Profil önerileri */
+  @Post('profile-optimization')
+  @HttpCode(HttpStatus.OK)
+  async profileOpt(
+    @Body() dto: ProfileOptDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!dto.accountId) throw new BadRequestException('accountId zorunlu.');
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.optimizeProfile(dto.accountId, user.workspaceId);
+  }
+
+  /** POST /api/virale/reels-feedback — Reels geri bildirimi */
+  @Post('reels-feedback')
+  @HttpCode(HttpStatus.OK)
+  async reelsFeedback(
+    @Body() dto: ReelsFeedbackDto,
+    @CurrentUser() _user: AuthUser,
+  ) {
+    if (!dto.text) throw new BadRequestException('text zorunlu.');
+    return this.viraleSvc.reelsFeedback(dto.text);
+  }
+}

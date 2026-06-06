@@ -1,5 +1,13 @@
-import { Module } from '@nestjs/common';
+// automations.module.ts — Automation flow engine modülü
 
-// NOT: Automation flow engine (BullMQ) agent tarafından doldurulacak.
-@Module({})
+import { Module } from '@nestjs/common';
+import { AutomationsController } from './automations.controller';
+import { AutomationsService } from './automations.service';
+import { AutomationFlowExecutor } from './automation-flow.executor';
+
+@Module({
+  controllers: [AutomationsController],
+  providers: [AutomationsService, AutomationFlowExecutor],
+  exports: [AutomationsService],
+})
 export class AutomationsModule {}

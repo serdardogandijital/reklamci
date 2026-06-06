@@ -7,8 +7,10 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.setGlobalPrefix('api');
+  // NOT: whitelist kapalı — DTO'ların bir kısmında class-validator decorator yok,
+  // whitelist açık olsa decorator'sız alanları (accountId vb.) body'den silerdi.
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: false }),
+    new ValidationPipe({ whitelist: false, transform: true, forbidNonWhitelisted: false }),
   );
   app.enableCors({
     origin: [process.env.WEB_URL ?? 'http://localhost:3100'],
