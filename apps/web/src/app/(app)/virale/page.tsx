@@ -10,44 +10,59 @@ import {
   User,
   ThumbsUp,
   Send,
-  ArrowRight,
   Sparkles,
+  Plus,
+  Image as ImageIcon,
+  Link2,
+  Mic,
+  MessageSquarePlus,
+  Images,
+  Users,
+  ChevronDown,
+  Settings,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/app';
 import { Spinner } from '@/components/ui/Spinner';
 
-interface ViraleCard {
+interface Tool {
   id: string;
   title: string;
   description: string;
   icon: React.ElementType;
-  color: string;
+  iconColor: string;
+  top?: boolean;
+  needsInput: boolean;
+  placeholder: string;
   endpoint: string;
   buildPayload: (input: string, accountId: string | null) => object;
-  renderResult: (data: unknown) => JSX.Element | null;
+  render: (data: unknown) => React.ReactNode;
 }
 
-const cards: ViraleCard[] = [
+const TOOLS: Tool[] = [
   {
     id: 'carousel',
     title: 'Carousel Oluştur',
-    description: 'Konuya göre profesyonel carousel slaytları',
+    description: '5–10 slaytlık hazır carousel: tarzına uygun metinler ve görsel kompozisyon',
     icon: Layers,
-    color: 'from-brand-500 to-purple-600',
+    iconColor: 'text-amber-400',
+    top: true,
+    needsInput: true,
+    placeholder: 'Carousel konusu (örn: kahve demleme ipuçları)',
     endpoint: '/virale/carousel',
     buildPayload: (input) => ({ topic: input, slides: 6 }),
-    renderResult: (data) => {
+    render: (data) => {
       const d = data as { slides?: Array<{ title: string; content: string }> };
+      if (!d.slides?.length) return null;
       return (
-        <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
-          {d.slides?.map((s, i) => (
+        <div className="flex gap-3 overflow-x-auto pb-1">
+          {d.slides.map((s, i) => (
             <div
               key={i}
-              className="min-w-[160px] rounded-xl bg-gradient-to-br from-brand-500 to-purple-600 p-4 text-white shadow-md"
+              className="min-w-[170px] rounded-xl bg-gradient-to-br from-brand-500 to-purple-600 p-4 text-white shadow-md"
             >
-              <div className="mb-1 text-xs font-semibold opacity-70">Slayt {i + 1}</div>
-              <div className="font-semibold text-sm">{s.title}</div>
+              <div className="mb-1 text-[11px] font-semibold opacity-70">Slayt {i + 1}</div>
+              <div className="text-sm font-semibold">{s.title}</div>
               <div className="mt-1 text-xs opacity-80">{s.content}</div>
             </div>
           ))}
@@ -56,94 +71,136 @@ const cards: ViraleCard[] = [
     },
   },
   {
-    id: 'reels-ideas',
-    title: 'Reels Fikirleri',
-    description: 'Nişine özel viral reels içerik fikirleri',
-    icon: Film,
-    color: 'from-pink-500 to-rose-600',
-    endpoint: '/virale/reels-ideas',
-    buildPayload: (input) => ({ niche: input }),
-    renderResult: (data) => {
-      const d = data as { ideas?: string[] };
-      return (
-        <ul className="mt-4 flex flex-col gap-2">
-          {d.ideas?.map((idea, i) => (
-            <li key={i} className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm">
-              <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-pink-100 text-xs font-bold text-pink-600">
-                {i + 1}
-              </span>
-              {idea}
-            </li>
-          ))}
-        </ul>
-      );
-    },
-  },
-  {
-    id: 'content-plan',
-    title: 'Aylık İçerik Planı',
-    description: '30 günlük içerik takvimi oluştur',
-    icon: Calendar,
-    color: 'from-green-500 to-teal-600',
-    endpoint: '/virale/content-plan',
-    buildPayload: (input) => ({ niche: input, days: 30 }),
-    renderResult: (data) => {
-      const d = data as { plan?: Array<{ day: number; type: string; topic: string }> };
-      return (
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {d.plan?.slice(0, 10).map((item) => (
-            <div key={item.day} className="rounded-lg bg-slate-50 p-3 text-sm">
-              <span className="text-xs font-bold text-green-600">Gün {item.day}</span>
-              <div className="font-medium text-slate-800">{item.topic}</div>
-              <div className="text-xs text-slate-500">{item.type}</div>
-            </div>
-          ))}
-        </div>
-      );
-    },
-  },
-  {
     id: 'analyze',
-    title: 'İçerik Analizi',
-    description: 'İçeriğini analiz et ve öneriler al',
-    icon: Search,
-    color: 'from-amber-500 to-orange-600',
+    title: 'İçeriği Analiz Et',
+    description: 'İçeriğini yapıştır, detaylı analiz ve öneriler al',
+    icon: Link2,
+    iconColor: 'text-sky-400',
+    needsInput: true,
+    placeholder: 'İçerik metnini veya bağlantısını yapıştır',
     endpoint: '/virale/analyze',
     buildPayload: (input) => ({ text: input }),
-    renderResult: (data) => {
-      const d = data as {
-        score?: number;
-        strengths?: string[];
-        improvements?: string[];
-      };
+    render: (data) => {
+      const d = data as { score?: number; strengths?: string[]; improvements?: string[] };
       return (
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           {d.score != null && (
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-slate-700">Puan:</span>
-              <span className="text-xl font-bold text-brand-600">{d.score}/10</span>
+              <span className="text-sm text-white/70">Puan:</span>
+              <span className="text-xl font-bold text-brand-300">{d.score}/10</span>
             </div>
           )}
           {d.strengths && (
             <div>
-              <p className="text-xs font-bold text-green-600 mb-1">Güçlü Yönler</p>
+              <p className="mb-1 text-xs font-bold text-emerald-400">Güçlü Yönler</p>
               <ul className="space-y-1">
                 {d.strengths.map((s, i) => (
-                  <li key={i} className="text-sm text-slate-700">✓ {s}</li>
+                  <li key={i} className="text-sm text-white/80">✓ {s}</li>
                 ))}
               </ul>
             </div>
           )}
           {d.improvements && (
             <div>
-              <p className="text-xs font-bold text-amber-600 mb-1">İyileştirme Önerileri</p>
+              <p className="mb-1 text-xs font-bold text-amber-400">İyileştirmeler</p>
               <ul className="space-y-1">
                 {d.improvements.map((s, i) => (
-                  <li key={i} className="text-sm text-slate-700">→ {s}</li>
+                  <li key={i} className="text-sm text-white/80">→ {s}</li>
                 ))}
               </ul>
             </div>
           )}
+        </div>
+      );
+    },
+  },
+  {
+    id: 'reels-ideas',
+    title: 'Reels Fikirleri',
+    description: 'Nişine özel 3–10 hazır fikir: hook, senaryo ve formatlar',
+    icon: Film,
+    iconColor: 'text-pink-400',
+    needsInput: true,
+    placeholder: 'Nişin (örn: butik kahve dükkanı)',
+    endpoint: '/virale/reels-ideas',
+    buildPayload: (input) => ({ niche: input }),
+    render: (data) => {
+      const d = data as { ideas?: Array<string | { title?: string; hook?: string; format?: string }> };
+      if (!d.ideas?.length) return null;
+      return (
+        <ul className="flex flex-col gap-2">
+          {d.ideas.map((idea, i) => {
+            const obj = typeof idea === 'object' ? idea : null;
+            return (
+              <li key={i} className="flex items-start gap-2 rounded-lg bg-white/5 p-3 text-sm text-white/85">
+                <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-pink-500/20 text-xs font-bold text-pink-300">
+                  {i + 1}
+                </span>
+                <span>
+                  {obj ? (
+                    <>
+                      <span className="font-semibold text-white">{obj.title}</span>
+                      {obj.hook && <span className="block text-xs text-white/60">Hook: {obj.hook}</span>}
+                      {obj.format && <span className="block text-xs text-white/50">{obj.format}</span>}
+                    </>
+                  ) : (
+                    String(idea)
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      );
+    },
+  },
+  {
+    id: 'content-analysis',
+    title: 'İçerik Analizi',
+    description: 'Ne işe yarıyor, ne yaramıyor ve neden — en iyi ve zayıf içerik karşılaştırması',
+    icon: Search,
+    iconColor: 'text-yellow-400',
+    needsInput: true,
+    placeholder: 'Analiz edilecek içerik / tema',
+    endpoint: '/virale/analyze',
+    buildPayload: (input) => ({ text: input }),
+    render: (data) => {
+      const d = data as { score?: number; strengths?: string[]; improvements?: string[] };
+      return (
+        <div className="text-sm text-white/80">
+          {d.score != null && <p className="mb-2 font-semibold text-brand-300">Genel puan: {d.score}/10</p>}
+          {d.strengths?.map((s, i) => (
+            <p key={`s${i}`}>✓ {s}</p>
+          ))}
+          {d.improvements?.map((s, i) => (
+            <p key={`i${i}`} className="text-amber-300">→ {s}</p>
+          ))}
+        </div>
+      );
+    },
+  },
+  {
+    id: 'content-plan',
+    title: 'Aylık İçerik Planı',
+    description: '30 günlük hazır plan: konular, formatlar, hook ve paylaşım zamanları',
+    icon: Calendar,
+    iconColor: 'text-emerald-400',
+    needsInput: true,
+    placeholder: 'Nişin (örn: fitness koçluğu)',
+    endpoint: '/virale/content-plan',
+    buildPayload: (input) => ({ niche: input, days: 30 }),
+    render: (data) => {
+      const d = data as { plan?: Array<{ day: number; type: string; topic: string }> };
+      if (!d.plan?.length) return null;
+      return (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {d.plan.slice(0, 12).map((item) => (
+            <div key={item.day} className="rounded-lg bg-white/5 p-3 text-sm">
+              <span className="text-xs font-bold text-emerald-400">Gün {item.day}</span>
+              <div className="font-medium text-white">{item.topic}</div>
+              <div className="text-xs text-white/50">{item.type}</div>
+            </div>
+          ))}
         </div>
       );
     },
@@ -151,28 +208,27 @@ const cards: ViraleCard[] = [
   {
     id: 'profile-optimization',
     title: 'Profil Optimizasyonu',
-    description: 'Instagram profilini optimize et',
+    description: 'Başlık, bio, öne çıkanlar ve görsellerin denetimi + dönüşüm önerileri',
     icon: User,
-    color: 'from-violet-500 to-indigo-600',
+    iconColor: 'text-violet-400',
+    needsInput: false,
+    placeholder: '',
     endpoint: '/virale/profile-optimization',
     buildPayload: (_, accountId) => ({ accountId }),
-    renderResult: (data) => {
+    render: (data) => {
       const d = data as { suggestions?: string[]; bio?: string };
       return (
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           {d.bio && (
-            <div className="rounded-xl bg-violet-50 p-3">
-              <p className="text-xs font-bold text-violet-600 mb-1">Önerilen Bio</p>
-              <p className="text-sm text-slate-800">{d.bio}</p>
+            <div className="rounded-xl bg-violet-500/10 p-3">
+              <p className="mb-1 text-xs font-bold text-violet-300">Önerilen Bio</p>
+              <p className="text-sm text-white/85">{d.bio}</p>
             </div>
           )}
           {d.suggestions && (
             <ul className="flex flex-col gap-1.5">
               {d.suggestions.map((s, i) => (
-                <li key={i} className="flex items-start gap-2 text-sm text-slate-700">
-                  <ArrowRight className="h-4 w-4 text-violet-500 flex-shrink-0 mt-0.5" />
-                  {s}
-                </li>
+                <li key={i} className="text-sm text-white/80">→ {s}</li>
               ))}
             </ul>
           )}
@@ -183,41 +239,36 @@ const cards: ViraleCard[] = [
   {
     id: 'reels-feedback',
     title: 'Reels Geri Bildirimi',
-    description: 'Reels senaryonu değerlendir',
+    description: 'Detaylı video dökümü: hook, yapı, görsel, duygu, CTA + geliştirilmiş senaryo',
     icon: ThumbsUp,
-    color: 'from-sky-500 to-blue-600',
+    iconColor: 'text-blue-400',
+    needsInput: true,
+    placeholder: 'Reels senaryonu / metnini yapıştır',
     endpoint: '/virale/reels-feedback',
     buildPayload: (input) => ({ text: input }),
-    renderResult: (data) => {
-      const d = data as {
-        overall?: string;
-        hookScore?: number;
-        ctaScore?: number;
-        suggestions?: string[];
-      };
+    render: (data) => {
+      const d = data as { overall?: string; hookScore?: number; ctaScore?: number; suggestions?: string[] };
       return (
-        <div className="mt-4 flex flex-col gap-3">
-          {d.overall && (
-            <p className="text-sm text-slate-800 leading-relaxed">{d.overall}</p>
-          )}
+        <div className="flex flex-col gap-3">
+          {d.overall && <p className="text-sm leading-relaxed text-white/85">{d.overall}</p>}
           <div className="grid grid-cols-2 gap-2">
             {d.hookScore != null && (
-              <div className="rounded-lg bg-sky-50 p-2 text-center">
-                <p className="text-xs text-sky-600 font-medium">Hook Puanı</p>
-                <p className="text-xl font-bold text-sky-700">{d.hookScore}/10</p>
+              <div className="rounded-lg bg-sky-500/10 p-2 text-center">
+                <p className="text-xs font-medium text-sky-300">Hook</p>
+                <p className="text-lg font-bold text-sky-200">{d.hookScore}/10</p>
               </div>
             )}
             {d.ctaScore != null && (
-              <div className="rounded-lg bg-blue-50 p-2 text-center">
-                <p className="text-xs text-blue-600 font-medium">CTA Puanı</p>
-                <p className="text-xl font-bold text-blue-700">{d.ctaScore}/10</p>
+              <div className="rounded-lg bg-blue-500/10 p-2 text-center">
+                <p className="text-xs font-medium text-blue-300">CTA</p>
+                <p className="text-lg font-bold text-blue-200">{d.ctaScore}/10</p>
               </div>
             )}
           </div>
           {d.suggestions && (
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-1">
               {d.suggestions.map((s, i) => (
-                <li key={i} className="text-sm text-slate-700">• {s}</li>
+                <li key={i} className="text-sm text-white/80">• {s}</li>
               ))}
             </ul>
           )}
@@ -227,136 +278,174 @@ const cards: ViraleCard[] = [
   },
 ];
 
-function ViraleCardItem({
-  card,
-  accountId,
-}: {
-  card: ViraleCard;
-  accountId: string | null;
-}) {
-  const [input, setInput] = useState('');
-  const [result, setResult] = useState<unknown>(null);
-
-  const run = useMutation({
-    mutationFn: () => api.post(card.endpoint, card.buildPayload(input, accountId)),
-    onSuccess: (res) => setResult(res.data),
-  });
-
-  const needsInput = card.id !== 'profile-optimization';
-
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/10 backdrop-blur-sm p-5 hover:bg-white/20 transition-all">
-      <div className="flex items-start gap-3">
-        <div
-          className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${card.color} shadow-md`}
-        >
-          <card.icon className="h-5 w-5 text-white" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-white">{card.title}</h3>
-          <p className="mt-0.5 text-xs text-white/60">{card.description}</p>
-        </div>
-      </div>
-
-      {needsInput && (
-        <input
-          className="mt-3 w-full rounded-lg bg-white/10 border border-white/20 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/40"
-          placeholder={
-            card.id === 'analyze' || card.id === 'reels-feedback'
-              ? 'İçeriğini yapıştır...'
-              : 'Konunu veya nişini yaz...'
-          }
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-        />
-      )}
-
-      <button
-        onClick={() => run.mutate()}
-        disabled={run.isPending || (needsInput && !input.trim())}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/30 transition-colors disabled:opacity-50"
-      >
-        {run.isPending ? <Spinner size="sm" className="text-white" /> : <Sparkles className="h-4 w-4" />}
-        Üret
-      </button>
-
-      {result != null && card.renderResult(result)}
-    </div>
-  );
+interface ThreadItem {
+  role: 'user' | 'ai';
+  text?: string;
+  toolId?: string;
+  data?: unknown;
 }
 
 export default function ViralePage() {
-  const { activeAccountId } = useAppStore();
-  const [chatInput, setChatInput] = useState('');
-  const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'ai'; text: string }>>([]);
+  const { activeAccountId, accounts } = useAppStore();
+  const account = (Array.isArray(accounts) ? accounts : []).find((a) => a.id === activeAccountId);
+
+  const [input, setInput] = useState('');
+  const [activeTool, setActiveTool] = useState<Tool>(TOOLS[2]); // varsayılan: Reels Fikirleri
+  const [thread, setThread] = useState<ThreadItem[]>([]);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const chat = useMutation({
-    mutationFn: (text: string) =>
-      api.post<{ ideas?: string[]; content?: string }>('/virale/reels-ideas', { niche: text }),
-    onSuccess: (res) => {
-      const text =
-        Array.isArray(res.data.ideas)
-          ? res.data.ideas.join('\n')
-          : (res.data.content ?? 'İşte fikirler!');
-      setChatMessages((prev) => [...prev, { role: 'ai', text }]);
+  const run = useMutation({
+    mutationFn: (vars: { tool: Tool; text: string }) =>
+      api.post(vars.tool.endpoint, vars.tool.buildPayload(vars.text, activeAccountId)),
+    onSuccess: (res, vars) => {
+      setThread((p) => [...p, { role: 'ai', toolId: vars.tool.id, data: res.data }]);
+    },
+    onError: (_e, vars) => {
+      setThread((p) => [...p, { role: 'ai', toolId: vars.tool.id, text: 'Üzgünüm, üretemedim. Tekrar dene.' }]);
     },
   });
 
-  function handleChatSend() {
-    if (!chatInput.trim()) return;
-    const text = chatInput.trim();
-    setChatMessages((prev) => [...prev, { role: 'user', text }]);
-    setChatInput('');
-    chat.mutate(text);
-  }
-
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages]);
+  }, [thread, run.isPending]);
+
+  function send(tool: Tool, text: string) {
+    if (tool.needsInput && !text.trim()) {
+      inputRef.current?.focus();
+      return;
+    }
+    setThread((p) => [
+      ...p,
+      { role: 'user', text: text.trim() || `${tool.title} çalıştırıldı` },
+    ]);
+    setInput('');
+    run.mutate({ tool, text: text.trim() });
+  }
+
+  function onCardClick(tool: Tool) {
+    setActiveTool(tool);
+    if (!tool.needsInput) {
+      send(tool, '');
+    } else if (input.trim()) {
+      send(tool, input);
+    } else {
+      inputRef.current?.focus();
+    }
+  }
+
+  const started = thread.length > 0;
 
   return (
-    <div className="min-h-full rounded-2xl bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white">Virale</h1>
-        <p className="mt-1 text-sm text-white/60">AI ile viral içerik üret</p>
-      </div>
+    <div className="-m-6 flex h-[calc(100vh-3.5rem)] overflow-hidden bg-[#0e0e13] text-white">
+      {/* ── İkincil sol panel ── */}
+      <aside className="hidden w-60 flex-shrink-0 flex-col border-r border-white/10 bg-[#0b0b10] md:flex">
+        <div className="px-5 pb-3 pt-5">
+          <span className="text-2xl font-black italic tracking-tight">VIRALE</span>
+        </div>
+        <div className="px-3">
+          <button
+            onClick={() => setThread([])}
+            className="w-full rounded-lg border border-white/10 bg-white/5 py-2 text-sm text-white/70 transition-colors hover:bg-white/10"
+          >
+            Yeni sohbet
+          </button>
+        </div>
+        <nav className="mt-3 flex flex-col gap-0.5 px-3">
+          <button className="flex items-center gap-2.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium">
+            <Sparkles className="h-4 w-4 text-brand-300" /> AI Agent
+          </button>
+          <button className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5">
+            <Images className="h-4 w-4" /> Galeri
+          </button>
+          <button className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5">
+            <Users className="h-4 w-4" /> Takip Edilenler
+          </button>
+        </nav>
+        <div className="mt-5 px-5 text-xs font-semibold uppercase tracking-wide text-white/35">
+          Sohbetler
+        </div>
+        <div className="mt-2 px-3">
+          <button className="flex w-full items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm text-white/80">
+            <MessageSquarePlus className="h-4 w-4 text-white/50" /> Yeni Sohbet
+          </button>
+        </div>
+      </aside>
 
-      {/* Araç kartları */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((card) => (
-          <ViraleCardItem key={card.id} card={card} accountId={activeAccountId} />
-        ))}
-      </div>
+      {/* ── Ana alan ── */}
+      <div className="flex flex-1 flex-col">
+        {/* Üst bar */}
+        <header className="flex items-center justify-between border-b border-white/10 px-6 py-3.5">
+          <button className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-purple-600 text-[11px]">
+              {account?.username?.[0]?.toUpperCase() ?? 'R'}
+            </span>
+            @{account?.username ?? 'hesap_yok'}
+            <ChevronDown className="h-4 w-4 text-white/40" />
+          </button>
+          <button className="text-white/40 transition-colors hover:text-white/70">
+            <Settings className="h-5 w-5" />
+          </button>
+        </header>
 
-      {/* Chat input */}
-      <div className="mt-8">
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-          <p className="mb-3 text-sm font-medium text-white/70">
-            Ne bilmek istersin?
-          </p>
+        {/* İçerik */}
+        <div className="flex-1 overflow-y-auto px-6 py-6">
+          {!started ? (
+            <div className="mx-auto max-w-4xl">
+              <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white/60">
+                BETA
+              </span>
+              <h1 className="mt-3 text-3xl font-bold">Neler yapabilir?</h1>
+              <p className="mt-2 max-w-2xl text-white/55">
+                Ajan Instagram hesabın hakkında her şeyi bilir: tüm içerik, istatistik, kitle ve
+                trendler. Tıpkı senin profiline özel bilgi tabanı olan bir ChatGPT gibi.
+              </p>
 
-          {chatMessages.length > 0 && (
-            <div className="mb-3 max-h-[200px] overflow-y-auto">
-              {chatMessages.map((m, i) => (
-                <div
-                  key={i}
-                  className={`mb-2 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${
-                      m.role === 'user'
-                        ? 'bg-brand-600 text-white'
-                        : 'bg-white/15 text-white/90'
-                    }`}
+              <div className="mt-6 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {TOOLS.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => onCardClick(t)}
+                    className="group flex flex-col rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left transition-all hover:border-white/20 hover:bg-white/[0.06]"
                   >
-                    {m.text}
+                    <div className="flex items-center gap-2">
+                      <t.icon className={`h-5 w-5 ${t.iconColor}`} />
+                      <span className="font-semibold">{t.title}</span>
+                      {t.top && (
+                        <span className="ml-auto rounded-md bg-fuchsia-500/80 px-1.5 py-0.5 text-[10px] font-bold">
+                          TOP
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-sm text-white/50">{t.description}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto flex max-w-3xl flex-col gap-4">
+              {thread.map((item, i) =>
+                item.role === 'user' ? (
+                  <div key={i} className="flex justify-end">
+                    <div className="max-w-[80%] rounded-2xl bg-brand-600 px-4 py-2.5 text-sm">
+                      {item.text}
+                    </div>
                   </div>
-                </div>
-              ))}
-              {chat.isPending && (
-                <div className="flex justify-start mb-2">
-                  <div className="rounded-xl bg-white/15 px-3 py-2">
+                ) : (
+                  <div key={i} className="flex justify-start">
+                    <div className="max-w-[92%] rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                      {item.text ? (
+                        <p className="text-sm text-white/85">{item.text}</p>
+                      ) : (
+                        TOOLS.find((t) => t.id === item.toolId)?.render(item.data)
+                      )}
+                    </div>
+                  </div>
+                ),
+              )}
+              {run.isPending && (
+                <div className="flex justify-start">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                     <Spinner size="sm" className="text-white" />
                   </div>
                 </div>
@@ -364,22 +453,72 @@ export default function ViralePage() {
               <div ref={bottomRef} />
             </div>
           )}
+        </div>
 
-          <div className="flex gap-2">
-            <input
-              className="flex-1 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/40"
-              placeholder="Viral içerik fikirleri için sor..."
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleChatSend()}
+        {/* Alt sohbet kutusu */}
+        <div className="border-t border-white/10 px-6 py-4">
+          <div className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  send(activeTool, input);
+                }
+              }}
+              placeholder={activeTool.needsInput ? activeTool.placeholder : 'Ne bilmek istersin?'}
+              className="max-h-32 w-full resize-none bg-transparent text-sm text-white placeholder:text-white/35 outline-none"
             />
-            <button
-              onClick={handleChatSend}
-              disabled={!chatInput.trim() || chat.isPending}
-              className="flex items-center justify-center rounded-xl bg-brand-600 p-2.5 text-white hover:bg-brand-700 transition-colors disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" />
-            </button>
+            <div className="mt-2 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-white/40">
+                <button
+                  title="Araç seç"
+                  onClick={() => inputRef.current?.focus()}
+                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                >
+                  <Sparkles className="h-4 w-4" />
+                </button>
+                <button
+                  title="Ekle"
+                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                <button
+                  title="Görsel"
+                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                >
+                  <ImageIcon className="h-4 w-4" />
+                </button>
+                <button
+                  title="Bağlantı"
+                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                >
+                  <Link2 className="h-4 w-4" />
+                </button>
+                <span className="ml-1 hidden text-xs text-white/40 sm:inline">
+                  Araç: <span className="text-white/70">{activeTool.title}</span>
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  title="Sesli"
+                  className="rounded-lg p-1.5 text-white/40 transition-colors hover:bg-white/10 hover:text-white/70"
+                >
+                  <Mic className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => send(activeTool, input)}
+                  disabled={run.isPending || (activeTool.needsInput && !input.trim())}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white transition-colors hover:bg-brand-700 disabled:opacity-40"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
