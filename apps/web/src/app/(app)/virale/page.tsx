@@ -18,8 +18,6 @@ import {
   MessageSquarePlus,
   Images,
   Users,
-  ChevronDown,
-  Settings,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/app';
@@ -286,14 +284,47 @@ interface ThreadItem {
 }
 
 export default function ViralePage() {
-  const { activeAccountId, accounts } = useAppStore();
-  const account = (Array.isArray(accounts) ? accounts : []).find((a) => a.id === activeAccountId);
+  const { activeAccountId } = useAppStore();
 
   const [input, setInput] = useState('');
   const [activeTool, setActiveTool] = useState<Tool>(TOOLS[2]); // varsayılan: Reels Fikirleri
   const [thread, setThread] = useState<ThreadItem[]>([]);
+  const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  function pickTool(tool: Tool) {
+    setActiveTool(tool);
+    setToolMenuOpen(false);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }
+
+  function startDictation() {
+    const SR = (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any })
+      .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
+    if (!SR) {
+      alert('Tarayıcın sesli girişi desteklemiyor.');
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'tr-TR';
+    rec.interimResults = false;
+    rec.onresult = (e: any) =>
+      setInput((p) => `${p ? p + ' ' : ''}${e.results[0][0].transcript}`.trim());
+    rec.start();
+  }
+
+  function onImageSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const analyze = TOOLS.find((t) => t.id === 'analyze') ?? activeTool;
+    setActiveTool(analyze);
+    setInput((prev) => `${prev ? prev + ' ' : ''}[görsel: ${file.name}]`.trim());
+    e.target.value = '';
+    inputRef.current?.focus();
+  }
 
   const run = useMutation({
     mutationFn: (vars: { tool: Tool; text: string }) =>
@@ -341,7 +372,9 @@ export default function ViralePage() {
       {/* ── İkincil sol panel ── */}
       <aside className="hidden w-60 flex-shrink-0 flex-col border-r border-white/10 bg-[#0b0b10] md:flex">
         <div className="px-5 pb-3 pt-5">
-          <span className="text-2xl font-black italic tracking-tight">VIRALE</span>
+          <span className="text-2xl font-black italic tracking-tight">
+            reklamcı<span className="text-brand-400">.ai</span>
+          </span>
         </div>
         <div className="px-3">
           <button
@@ -374,20 +407,6 @@ export default function ViralePage() {
 
       {/* ── Ana alan ── */}
       <div className="flex flex-1 flex-col">
-        {/* Üst bar */}
-        <header className="flex items-center justify-between border-b border-white/10 px-6 py-3.5">
-          <button className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-purple-600 text-[11px]">
-              {account?.username?.[0]?.toUpperCase() ?? 'R'}
-            </span>
-            @{account?.username ?? 'hesap_yok'}
-            <ChevronDown className="h-4 w-4 text-white/40" />
-          </button>
-          <button className="text-white/40 transition-colors hover:text-white/70">
-            <Settings className="h-5 w-5" />
-          </button>
-        </header>
-
         {/* İçerik */}
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {!started ? (
@@ -457,7 +476,32 @@ export default function ViralePage() {
 
         {/* Alt sohbet kutusu */}
         <div className="border-t border-white/10 px-6 py-4">
-          <div className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+          <div className="relative mx-auto max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+            {/* Araç seçim menüsü */}
+            {toolMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setToolMenuOpen(false)} />
+                <div className="absolute bottom-[64px] left-3 z-20 w-72 overflow-hidden rounded-xl border border-white/10 bg-[#16161d] shadow-2xl">
+                  <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-white/40">
+                    Araç seç
+                  </div>
+                  {TOOLS.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => pickTool(t)}
+                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-white/5 ${
+                        t.id === activeTool.id ? 'bg-white/5 text-white' : 'text-white/70'
+                      }`}
+                    >
+                      <t.icon className={`h-4 w-4 ${t.iconColor}`} />
+                      {t.title}
+                      {t.id === activeTool.id && <span className="ml-auto text-xs text-brand-300">●</span>}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onImageSelected} />
             <textarea
               ref={inputRef}
               rows={1}
@@ -476,25 +520,37 @@ export default function ViralePage() {
               <div className="flex items-center gap-1.5 text-white/40">
                 <button
                   title="Araç seç"
-                  onClick={() => inputRef.current?.focus()}
-                  className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
+                  onClick={() => setToolMenuOpen((o) => !o)}
+                  className={`rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70 ${
+                    toolMenuOpen ? 'bg-white/10 text-brand-300' : ''
+                  }`}
                 >
                   <Sparkles className="h-4 w-4" />
                 </button>
                 <button
-                  title="Ekle"
+                  title="Yeni sohbet"
+                  onClick={() => {
+                    setThread([]);
+                    setInput('');
+                    setToolMenuOpen(false);
+                  }}
                   className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
                 <button
-                  title="Görsel"
+                  title="Görsel yükle"
+                  onClick={() => fileRef.current?.click()}
                   className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
                 >
                   <ImageIcon className="h-4 w-4" />
                 </button>
                 <button
-                  title="Bağlantı"
+                  title="Bağlantı analizi"
+                  onClick={() => {
+                    const analyze = TOOLS.find((t) => t.id === 'analyze');
+                    if (analyze) pickTool(analyze);
+                  }}
                   className="rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white/70"
                 >
                   <Link2 className="h-4 w-4" />
@@ -505,7 +561,8 @@ export default function ViralePage() {
               </div>
               <div className="flex items-center gap-1.5">
                 <button
-                  title="Sesli"
+                  title="Sesli giriş"
+                  onClick={startDictation}
                   className="rounded-lg p-1.5 text-white/40 transition-colors hover:bg-white/10 hover:text-white/70"
                 >
                   <Mic className="h-4 w-4" />
