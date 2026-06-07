@@ -13,7 +13,14 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { uploadBuffer, deleteObjectByUrl } from '../common/storage.helper';
+import {
+  getImageProvider,
+  type AspectRatio,
+  type ImageQuality,
+} from './image.helper';
 
 const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-4-6';
 
@@ -72,6 +79,103 @@ export class ViraleService {
     if (!item) throw new NotFoundException('İçerik bulunamadı');
     await this.assertAccount(item.accountId, workspaceId);
     await this.prisma.viraleContent.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  // ──────────────────────────────────────────────
+  // AI görsel üretimi (gpt-image-1) — MinIO'ya yükle, DB'ye kaydet
+  // ──────────────────────────────────────────────
+
+  async generateImages(
+    workspaceId: string,
+    dto: {
+      accountId: string;
+      prompt: string;
+      mode?: 'single' | 'storyline';
+      count?: number;
+      aspectRatio?: AspectRatio;
+      quality?: ImageQuality;
+    },
+  ) {
+    await this.assertAccount(dto.accountId, workspaceId);
+    const mode = dto.mode ?? 'single';
+    const count = Math.max(1, Math.min(dto.count ?? 1, 8));
+    const aspectRatio = dto.aspectRatio ?? '1:1';
+    const quality = dto.quality ?? 'medium';
+    let provider;
+    try {
+      provider = getImageProvider(); // key yoksa hata fırlar
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        err instanceof Error ? err.message : 'Görsel sağlayıcı yapılandırılmamış.',
+      );
+    }
+
+    // Storyline → tutarlı stil, kare kare; Single → tek istekte N adet
+    const groupId = mode === 'storyline' ? randomUUID() : null;
+    const buffers: Buffer[] = [];
+    const seqs: number[] = [];
+
+    const saved: any[] = [];
+    try {
+      if (mode === 'storyline') {
+        for (let i = 0; i < count; i++) {
+          const framePrompt = `${dto.prompt}\n\nBu, ${count} kareli tutarlı bir görsel serisinin ${i + 1}. karesi. Aynı sanat stili, renk paleti, karakter ve sahne tutarlılığını koru; sadece aksiyon/an ilerlesin.`;
+          const out = await provider.generate({ prompt: framePrompt, count: 1, aspectRatio, quality });
+          buffers.push(out[0]);
+          seqs.push(i + 1);
+        }
+      } else {
+        const out = await provider.generate({ prompt: dto.prompt, count, aspectRatio, quality });
+        out.forEach((b, i) => {
+          buffers.push(b);
+          seqs.push(i + 1);
+        });
+      }
+
+      // MinIO'ya yükle + DB'ye kaydet
+      for (let i = 0; i < buffers.length; i++) {
+        const key = `virale/${dto.accountId}/${randomUUID()}.png`;
+        const url = await uploadBuffer(key, buffers[i], 'image/png');
+        const row = await this.prisma.viraleImage.create({
+          data: {
+            accountId: dto.accountId,
+            prompt: dto.prompt,
+            mode,
+            aspectRatio,
+            quality,
+            provider: provider.name,
+            model: provider.model,
+            url,
+            groupId,
+            seq: seqs[i],
+          },
+        });
+        saved.push(row);
+      }
+    } catch (err) {
+      this.logger.error('[virale] görsel üretimi başarısız:', err);
+      throw new ServiceUnavailableException(
+        err instanceof Error ? err.message : 'Görsel üretimi başarısız oldu.',
+      );
+    }
+    return { mode, count: saved.length, groupId, images: saved };
+  }
+
+  async listImages(workspaceId: string, accountId: string) {
+    await this.assertAccount(accountId, workspaceId);
+    return this.prisma.viraleImage.findMany({
+      where: { accountId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async deleteImage(workspaceId: string, id: string) {
+    const item = await this.prisma.viraleImage.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException('Görsel bulunamadı');
+    await this.assertAccount(item.accountId, workspaceId);
+    await deleteObjectByUrl(item.url);
+    await this.prisma.viraleImage.delete({ where: { id } });
     return { ok: true };
   }
 

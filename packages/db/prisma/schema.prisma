@@ -115,6 +115,7 @@ model InstagramAccount {
   analyticsEvents AnalyticsEvent[]
   posts           IgPost[]
   viraleContents  ViraleContent[]
+  viraleImages    ViraleImage[]
 }
 
 enum AccountStatus {
@@ -151,6 +152,26 @@ model ViraleContent {
   createdAt DateTime @default(now())
 
   @@index([accountId, createdAt])
+}
+
+/// AI ile üretilen görseller (gpt-image-1 vb.) — MinIO'da saklanır, URL DB'de
+model ViraleImage {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  prompt      String   @db.Text
+  mode        String   @default("single")  // single | storyline
+  aspectRatio String   @default("1:1")     // 1:1 | 4:5 | 9:16 | 16:9
+  quality     String   @default("medium")  // low | medium | high
+  provider    String   @default("openai")  // openai | gemini | flux
+  model       String?                       // gpt-image-1 vb.
+  url         String                        // MinIO public URL
+  groupId     String?                       // storyline serisini gruplar
+  seq         Int?                          // storyline içindeki sıra
+  createdAt   DateTime @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([groupId])
 }
 
 // ─────────────────────────────────────────────────────────────

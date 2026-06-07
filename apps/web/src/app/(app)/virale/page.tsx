@@ -701,6 +701,214 @@ function GalleryItem({ item, onDelete }: { item: SavedContent; onDelete: () => v
   );
 }
 
+// ─── AI Görsel Stüdyosu (gerçek gpt-image-1) ───
+interface GenImage {
+  id: string;
+  url: string;
+  prompt: string;
+  mode: string;
+  aspectRatio: string;
+  groupId?: string | null;
+  seq?: number | null;
+  createdAt: string;
+}
+
+const ASPECTS: Array<{ v: '1:1' | '4:5' | '9:16' | '16:9'; label: string }> = [
+  { v: '1:1', label: 'Kare 1:1' },
+  { v: '4:5', label: 'Dikey 4:5' },
+  { v: '9:16', label: 'Story 9:16' },
+  { v: '16:9', label: 'Yatay 16:9' },
+];
+const QUALITIES: Array<{ v: 'low' | 'medium' | 'high'; label: string }> = [
+  { v: 'low', label: 'Hızlı' },
+  { v: 'medium', label: 'Orta' },
+  { v: 'high', label: 'Yüksek' },
+];
+
+function ImageStudio({ accountId }: { accountId: string | null }) {
+  const qc = useQueryClient();
+  const [prompt, setPrompt] = useState('');
+  const [mode, setMode] = useState<'single' | 'storyline'>('single');
+  const [count, setCount] = useState(1);
+  const [aspectRatio, setAspectRatio] = useState<'1:1' | '4:5' | '9:16' | '16:9'>('4:5');
+  const [quality, setQuality] = useState<'low' | 'medium' | 'high'>('medium');
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: images = [] } = useQuery<GenImage[]>({
+    queryKey: ['virale-images', accountId],
+    queryFn: () =>
+      api
+        .get('/virale/images', { params: { accountId } })
+        .then((r) => (Array.isArray(r.data) ? r.data : [])),
+    enabled: !!accountId,
+  });
+
+  const gen = useMutation({
+    mutationFn: () =>
+      api.post('/virale/image', { accountId, prompt, mode, count, aspectRatio, quality }),
+    onMutate: () => setError(null),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['virale-images', accountId] }),
+    onError: (e: any) =>
+      setError(
+        e?.response?.data?.message ??
+          'Görsel üretilemedi. OPENAI_API_KEY ayarlı mı kontrol et.',
+      ),
+  });
+
+  const del = useMutation({
+    mutationFn: (id: string) => api.delete(`/virale/images/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['virale-images', accountId] }),
+  });
+
+  const aspectClass: Record<string, string> = {
+    '1:1': 'aspect-square',
+    '4:5': 'aspect-[4/5]',
+    '9:16': 'aspect-[9/16]',
+    '16:9': 'aspect-video',
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      {/* Üretim paneli */}
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          rows={2}
+          placeholder="Ne çizmek istersin? (örn: butik kahve dükkanı için sıcak, samimi kış menüsü görseli)"
+          className="w-full resize-none rounded-xl bg-black/30 px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none"
+        />
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {/* Mod */}
+          <div className="flex rounded-lg bg-white/5 p-0.5">
+            {(['single', 'storyline'] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  mode === m ? 'bg-white/15 text-white' : 'text-white/50'
+                }`}
+              >
+                {m === 'single' ? 'Tek görsel' : 'Storyline'}
+              </button>
+            ))}
+          </div>
+
+          {/* Adet */}
+          <select
+            value={count}
+            onChange={(e) => setCount(Number(e.target.value))}
+            className="rounded-lg bg-white/5 px-2 py-1.5 text-xs text-white outline-none"
+            title="Adet"
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <option key={n} value={n} className="bg-[#1a1a22]">
+                {n} adet
+              </option>
+            ))}
+          </select>
+
+          {/* En/boy */}
+          <select
+            value={aspectRatio}
+            onChange={(e) => setAspectRatio(e.target.value as typeof aspectRatio)}
+            className="rounded-lg bg-white/5 px-2 py-1.5 text-xs text-white outline-none"
+            title="En/boy oranı"
+          >
+            {ASPECTS.map((a) => (
+              <option key={a.v} value={a.v} className="bg-[#1a1a22]">
+                {a.label}
+              </option>
+            ))}
+          </select>
+
+          {/* Kalite */}
+          <select
+            value={quality}
+            onChange={(e) => setQuality(e.target.value as typeof quality)}
+            className="rounded-lg bg-white/5 px-2 py-1.5 text-xs text-white outline-none"
+            title="Kalite"
+          >
+            {QUALITIES.map((q) => (
+              <option key={q.v} value={q.v} className="bg-[#1a1a22]">
+                {q.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={() => prompt.trim() && accountId && gen.mutate()}
+            disabled={!prompt.trim() || !accountId || gen.isPending}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-500 disabled:opacity-40"
+          >
+            {gen.isPending ? <Spinner size="sm" className="text-white" /> : <Sparkles className="h-4 w-4" />}
+            Üret
+          </button>
+        </div>
+
+        {error && (
+          <p className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>
+        )}
+        {mode === 'storyline' && (
+          <p className="mt-2 text-[11px] text-white/40">
+            Storyline: aynı stilde {count} kareli tutarlı seri üretir.
+          </p>
+        )}
+      </div>
+
+      {/* Üretilen görseller */}
+      <div className="mt-5">
+        {images.length === 0 ? (
+          <div className="py-16 text-center text-white/40">
+            Henüz görsel üretilmedi. Yukarıdan bir prompt yazıp “Üret”e bas.
+          </div>
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-white/50">{images.length} görsel</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {images.map((img) => (
+                <div key={img.id} className="group relative overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.url}
+                    alt={img.prompt}
+                    className={`w-full object-cover ${aspectClass[img.aspectRatio] ?? 'aspect-square'}`}
+                  />
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                    <a
+                      href={img.url}
+                      download
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-md bg-white/15 p-1.5 text-white hover:bg-white/25"
+                      title="İndir"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </a>
+                    <button
+                      onClick={() => del.mutate(img.id)}
+                      className="rounded-md bg-white/15 p-1.5 text-white hover:bg-red-500/60"
+                      title="Sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {img.mode === 'storyline' && img.seq && (
+                    <span className="absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                      {img.seq}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function ViralePage() {
   const { activeAccountId, accounts, setAccounts, setActiveAccountId } = useAppStore();
   const account = (Array.isArray(accounts) ? accounts : []).find((a) => a.id === activeAccountId);
@@ -725,7 +933,7 @@ export default function ViralePage() {
   const [input, setInput] = useState('');
   const [activeTool, setActiveTool] = useState<Tool>(TOOLS[2]);
   const [thread, setThread] = useState<ThreadItem[]>([]);
-  const [tab, setTab] = useState<'agent' | 'gallery' | 'followed'>('agent');
+  const [tab, setTab] = useState<'agent' | 'image' | 'gallery' | 'followed'>('agent');
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -835,6 +1043,7 @@ export default function ViralePage() {
 
   const navItems = [
     { id: 'agent' as const, label: 'AI Agent', icon: Sparkles },
+    { id: 'image' as const, label: 'Görsel Üret', icon: ImageIcon },
     { id: 'gallery' as const, label: 'Galeri', icon: Images },
     { id: 'followed' as const, label: 'Takip Edilenler', icon: Users },
   ];
@@ -968,6 +1177,8 @@ export default function ViralePage() {
                 <div ref={bottomRef} />
               </div>
             ))}
+
+          {tab === 'image' && <ImageStudio accountId={activeAccountId} />}
 
           {tab === 'gallery' &&
             (gallery.length === 0 ? (

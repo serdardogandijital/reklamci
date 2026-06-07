@@ -134,4 +134,45 @@ export class ViraleController {
     if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
     return this.viraleSvc.deleteContent(user.workspaceId, id);
   }
+
+  // ─── AI görsel üretimi ───
+
+  /** POST /api/virale/image — gerçek AI görsel üret (gpt-image-1) */
+  @Post('image')
+  @HttpCode(HttpStatus.OK)
+  async generateImage(
+    @Body()
+    dto: {
+      accountId: string;
+      prompt: string;
+      mode?: 'single' | 'storyline';
+      count?: number;
+      aspectRatio?: '1:1' | '4:5' | '9:16' | '16:9';
+      quality?: 'low' | 'medium' | 'high';
+    },
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!dto?.accountId) throw new BadRequestException('accountId zorunlu.');
+    if (!dto?.prompt) throw new BadRequestException('prompt zorunlu.');
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.generateImages(user.workspaceId, dto);
+  }
+
+  /** GET /api/virale/images?accountId= — üretilen görseller */
+  @Get('images')
+  async listImages(
+    @Query('accountId') accountId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!accountId) throw new BadRequestException('accountId zorunlu.');
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.listImages(user.workspaceId, accountId);
+  }
+
+  /** DELETE /api/virale/images/:id — görseli sil */
+  @Delete('images/:id')
+  async deleteImage(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.deleteImage(user.workspaceId, id);
+  }
 }
