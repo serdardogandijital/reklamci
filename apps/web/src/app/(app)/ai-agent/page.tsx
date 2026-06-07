@@ -204,75 +204,182 @@ function TrainingPanel({ agentId }: { agentId: string }) {
   );
 }
 
-function SimulatorPanel({ agentId }: { agentId: string }) {
+// ─── ChatGPT tarzı kalıcı sohbet paneli ───
+interface ChatSession {
+  id: string;
+  title: string | null;
+  updatedAt: string;
+  _count?: { messages: number };
+}
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  contextUsed?: number | null;
+  createdAt: string;
+}
+
+function ChatPanel({ agentId }: { agentId: string }) {
+  const qc = useQueryClient();
+  const [activeSession, setActiveSession] = useState<string | null>(null);
   const [message, setMessage] = useState('');
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'ai'; text: string }>>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const simulate = useMutation({
-    mutationFn: (msg: string) =>
-      api.post<{ reply: string }>(`/ai-agent/${agentId}/simulate`, { message: msg }),
-    onSuccess: (res) => {
-      setMessages((prev) => [...prev, { role: 'ai', text: res.data.reply }]);
+  // Oturum listesi
+  const { data: sessions } = useQuery({
+    queryKey: ['chat-sessions', agentId],
+    queryFn: () =>
+      api.get<ChatSession[]>(`/ai-agent/${agentId}/chat/sessions`).then((r) => r.data),
+  });
+
+  // Aktif oturum mesajları
+  const { data: messages } = useQuery({
+    queryKey: ['chat-messages', activeSession],
+    queryFn: () =>
+      api
+        .get<ChatMessage[]>(`/ai-agent/chat/sessions/${activeSession}/messages`)
+        .then((r) => r.data),
+    enabled: !!activeSession,
+  });
+
+  // Yeni oturum
+  const newSession = useMutation({
+    mutationFn: () =>
+      api.post<ChatSession>(`/ai-agent/${agentId}/chat/sessions`).then((r) => r.data),
+    onSuccess: (s) => {
+      qc.invalidateQueries({ queryKey: ['chat-sessions', agentId] });
+      setActiveSession(s.id);
+    },
+  });
+
+  // Oturum sil
+  const delSession = useMutation({
+    mutationFn: (id: string) => api.delete(`/ai-agent/chat/sessions/${id}`),
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: ['chat-sessions', agentId] });
+      if (activeSession === id) setActiveSession(null);
+    },
+  });
+
+  // Mesaj gönder (gerekirse oturum açar)
+  const send = useMutation({
+    mutationFn: async (text: string) => {
+      let sid = activeSession;
+      if (!sid) {
+        const s = await api
+          .post<ChatSession>(`/ai-agent/${agentId}/chat/sessions`)
+          .then((r) => r.data);
+        sid = s.id;
+        setActiveSession(sid);
+      }
+      return api.post(`/ai-agent/chat/sessions/${sid}/messages`, { message: text });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['chat-messages', activeSession] });
+      qc.invalidateQueries({ queryKey: ['chat-sessions', agentId] });
     },
   });
 
   function handleSend() {
-    if (!message.trim()) return;
     const text = message.trim();
-    setMessages((prev) => [...prev, { role: 'user', text }]);
+    if (!text || send.isPending) return;
     setMessage('');
-    simulate.mutate(text);
+    send.mutate(text);
   }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, send.isPending]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="min-h-[200px] rounded-xl border border-slate-100 bg-slate-50 p-4">
-        {messages.length === 0 && (
-          <p className="text-sm text-slate-400 text-center mt-8">
-            AI ajansına bir mesaj göndererek simülasyonu test et
-          </p>
-        )}
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`mb-3 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
+    <div className="flex gap-3" style={{ height: 460 }}>
+      {/* Sol: oturum listesi */}
+      <div className="flex w-44 flex-shrink-0 flex-col gap-2">
+        <Button size="sm" onClick={() => newSession.mutate()} loading={newSession.isPending}>
+          <Plus className="h-4 w-4" /> Yeni sohbet
+        </Button>
+        <div className="flex-1 space-y-1 overflow-y-auto">
+          {(sessions ?? []).map((s) => (
             <div
-              className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${
-                m.role === 'user'
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-white shadow-sm text-slate-800'
+              key={s.id}
+              className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
+                activeSession === s.id
+                  ? 'bg-brand-50 text-brand-700'
+                  : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              {m.text}
+              <button
+                onClick={() => setActiveSession(s.id)}
+                className="flex-1 truncate text-left"
+                title={s.title ?? 'Yeni sohbet'}
+              >
+                {s.title ?? 'Yeni sohbet'}
+              </button>
+              <button
+                onClick={() => delSession.mutate(s.id)}
+                className="opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100"
+                title="Sil"
+              >
+                ×
+              </button>
             </div>
-          </div>
-        ))}
-        {simulate.isPending && (
-          <div className="flex justify-start mb-3">
-            <div className="rounded-xl bg-white px-3 py-2 shadow-sm">
-              <Spinner size="sm" />
-            </div>
-          </div>
-        )}
-        <div ref={bottomRef} />
+          ))}
+          {!sessions?.length && (
+            <p className="px-2 py-4 text-center text-xs text-slate-400">Henüz sohbet yok</p>
+          )}
+        </div>
       </div>
-      <div className="flex gap-2">
-        <input
-          className="flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
-          placeholder="Mesaj gönder..."
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-        />
-        <Button size="sm" onClick={handleSend} disabled={!message.trim()}>
-          <Send className="h-4 w-4" />
-        </Button>
+
+      {/* Sağ: mesaj akışı */}
+      <div className="flex flex-1 flex-col gap-3">
+        <div className="flex-1 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50 p-4">
+          {!messages?.length && !send.isPending && (
+            <p className="mt-12 text-center text-sm text-slate-400">
+              AI ajanına bir mesaj yaz — geçmiş kaydedilir, sohbet hatırlanır.
+            </p>
+          )}
+          {(messages ?? []).map((m) => (
+            <div
+              key={m.id}
+              className={`mb-3 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              <div
+                className={`max-w-[80%] whitespace-pre-wrap rounded-xl px-3 py-2 text-sm ${
+                  m.role === 'user'
+                    ? 'bg-brand-600 text-white'
+                    : 'bg-white text-slate-800 shadow-sm'
+                }`}
+              >
+                {m.content}
+                {m.role === 'assistant' && m.contextUsed ? (
+                  <span className="mt-1 block text-[10px] text-slate-400">
+                    📚 {m.contextUsed} bilgi parçası kullanıldı
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ))}
+          {send.isPending && (
+            <div className="mb-3 flex justify-start">
+              <div className="rounded-xl bg-white px-3 py-2 shadow-sm">
+                <Spinner size="sm" />
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+        <div className="flex gap-2">
+          <input
+            className="flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+            placeholder="Mesaj gönder..."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+          />
+          <Button size="sm" onClick={handleSend} disabled={!message.trim() || send.isPending}>
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -418,14 +525,14 @@ export default function AiAgentPage() {
                     : 'text-slate-500'
                 }`}
               >
-                Simülatör
+                Sohbet
               </button>
             </div>
 
             {activeTab === 'training' ? (
               <TrainingPanel agentId={selectedAgent.id} />
             ) : (
-              <SimulatorPanel agentId={selectedAgent.id} />
+              <ChatPanel agentId={selectedAgent.id} />
             )}
           </Card>
         </div>

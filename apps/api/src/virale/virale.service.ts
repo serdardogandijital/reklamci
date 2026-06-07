@@ -1,20 +1,19 @@
 /**
  * Virale servisi.
- * Claude varsa gerçek JSON üretir, yoksa şablon mock döner.
+ * Gerçek Claude üretimi yapar — mock/fake veri YOK.
+ * AI başarısız olursa retry, yine olmazsa gerçek hata fırlatır.
  * Meta izni gerektirmez — saf AI içerik üretimi.
  */
 
-import { Injectable, Logger, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  mockCarousel,
-  mockReelsIdeas,
-  mockContentPlan,
-  mockAnalyze,
-  mockProfileOpt,
-  mockReelsFeedback,
-} from './virale-mock';
 
 const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-4-6';
 
@@ -27,7 +26,9 @@ export class ViraleService {
     const key = process.env.ANTHROPIC_API_KEY;
     this.client = key ? new Anthropic({ apiKey: key }) : null;
     if (!this.client) {
-      this.logger.warn('[virale] ANTHROPIC_API_KEY yok, mock mod aktif.');
+      this.logger.error(
+        '[virale] ANTHROPIC_API_KEY tanımlı değil — Virale çalışmaz (mock yok).',
+      );
     }
   }
 
@@ -79,28 +80,59 @@ export class ViraleService {
   // ──────────────────────────────────────────────
 
   private async askClaude(prompt: string, maxTokens = 4096): Promise<unknown> {
-    if (!this.client) return null;
-    try {
-      const res = await this.client.messages.create({
-        model: AI_MODEL,
-        max_tokens: maxTokens,
-        system:
-          'Sen bir Türk sosyal medya içerik uzmanısın. Yanıtlarını HER ZAMAN geçerli ve TAM JSON formatında ver, markdown kullanma, sadece JSON obje döndür. Çıktıyı tamamlamadan kesme.',
-        messages: [{ role: 'user', content: prompt }],
-      });
-      if (res.stop_reason === 'max_tokens') {
-        this.logger.warn('[virale] çıktı max_tokens ile kesildi — mock kullanılacak');
-        return null;
+    if (!this.client) {
+      throw new ServiceUnavailableException(
+        'AI servisi yapılandırılmamış (ANTHROPIC_API_KEY eksik).',
+      );
+    }
+    let lastErr: unknown = null;
+    let tokens = maxTokens;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await this.client.messages.create({
+          model: AI_MODEL,
+          max_tokens: tokens,
+          system:
+            'Sen bir Türk sosyal medya içerik uzmanısın. Yanıtlarını HER ZAMAN geçerli ve TAM JSON formatında ver, markdown kullanma, sadece JSON obje döndür. Çıktıyı tamamlamadan kesme.',
+          messages: [{ role: 'user', content: prompt }],
+        });
+        const text = res.content[0]?.type === 'text' ? res.content[0].text : '';
+        if (res.stop_reason === 'max_tokens') {
+          this.logger.warn(
+            `[virale] çıktı max_tokens ile kesildi (deneme ${attempt}) — token artırılıp tekrar denenecek`,
+          );
+          tokens = Math.min(tokens * 2, 16000);
+          lastErr = new Error('max_tokens');
+          continue;
+        }
+        const parsed = this.parseJson(text);
+        if (parsed == null) {
+          this.logger.warn(`[virale] JSON parse edilemedi (deneme ${attempt})`);
+          lastErr = new Error('json-parse');
+          continue;
+        }
+        return parsed;
+      } catch (err) {
+        lastErr = err;
+        this.logger.error(`[virale] Claude hatası (deneme ${attempt}):`, err);
+        await new Promise((r) => setTimeout(r, 400 * attempt));
       }
-      const text = res.content[0]?.type === 'text' ? res.content[0].text : '';
-      // JSON parse — Claude bazen ```json ``` içinde döner; ilk { ... son } arasını al
+    }
+    this.logger.error('[virale] AI üretimi 3 denemede başarısız:', lastErr);
+    throw new ServiceUnavailableException(
+      'AI içerik üretimi şu an başarısız oldu, lütfen tekrar deneyin.',
+    );
+  }
+
+  /** Claude metninden JSON objeyi güvenle ayıkla. Hata olursa null döner. */
+  private parseJson(text: string): unknown {
+    try {
       let cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const first = cleaned.indexOf('{');
       const last = cleaned.lastIndexOf('}');
       if (first >= 0 && last > first) cleaned = cleaned.slice(first, last + 1);
       return JSON.parse(cleaned);
-    } catch (err) {
-      this.logger.error('[virale] Claude hatası:', err);
+    } catch {
       return null;
     }
   }
@@ -142,7 +174,7 @@ Kurallar: İlk slayt "cover" (merak uyandıran kapak), son slayt "cta", arası "
 Tema renkleri konuya/sektöre uygun ve birbiriyle uyumlu olsun (bg→bg2 gradient, text okunaklı, accent canlı).
 Türkçe yaz. headline ve body KISA olsun — slayta sığacak.`,
     );
-    return result ?? mockCarousel(topic, slides);
+    return result;
   }
 
   // ──────────────────────────────────────────────
@@ -167,7 +199,7 @@ SADECE JSON döndür:
 }
 Türkçe, yaratıcı ve kullanılabilir olsun. KISA tut — uzun yazma.`,
     );
-    return result ?? mockReelsIdeas(niche);
+    return result;
   }
 
   // ──────────────────────────────────────────────
@@ -187,7 +219,7 @@ JSON formatı:
 Türkçe yaz. Çeşitli içerik tipleri (Eğitici, Motivasyon, Reels, Carousel, Hikaye) karıştır. topic alanları kısa olsun.`,
       8000,
     );
-    return result ?? mockContentPlan(niche, days);
+    return result;
   }
 
   // ──────────────────────────────────────────────
@@ -199,19 +231,19 @@ Türkçe yaz. Çeşitli içerik tipleri (Eğitici, Motivasyon, Reels, Carousel, 
     const result = await this.askClaude(
       `Şu Instagram içeriğini analiz et ve performans puanı ver:
 "${input.slice(0, 500)}"
-JSON formatı:
+JSON formatı (TÜM score alanları 0-100 ölçeğinde olmalı):
 {
   "overallScore": number (0-100),
-  "virality": { "score": number, "comment": string },
-  "engagement": { "score": number, "comment": string },
-  "readability": { "score": number, "comment": string },
+  "virality": { "score": number (0-100), "comment": string },
+  "engagement": { "score": number (0-100), "comment": string },
+  "readability": { "score": number (0-100), "comment": string },
   "recommendations": string[],
   "topHashtags": string[],
   "analyzedText": string
 }
 Türkçe, yapıcı ve somut öneriler ver.`,
     );
-    return result ?? mockAnalyze(input);
+    return result;
   }
 
   // ──────────────────────────────────────────────
@@ -233,7 +265,7 @@ JSON formatı:
 }
 Türkçe, pratik ve uygulanabilir öneriler ver.`,
     );
-    return result ?? mockProfileOpt(account.username);
+    return result;
   }
 
   // ──────────────────────────────────────────────
@@ -244,16 +276,16 @@ Türkçe, pratik ve uygulanabilir öneriler ver.`,
     const result = await this.askClaude(
       `Şu Reels senaryosu/metni için detaylı geri bildirim ver:
 "${text.slice(0, 800)}"
-JSON formatı:
+JSON formatı (TÜM score alanları 0-100 ölçeğinde olmalı):
 {
-  "hook": { "score": number, "feedback": string, "suggestion": string },
-  "structure": { "score": number, "feedback": string, "suggestion": string },
-  "cta": { "score": number, "feedback": string, "suggestion": string },
+  "hook": { "score": number (0-100), "feedback": string, "suggestion": string },
+  "structure": { "score": number (0-100), "feedback": string, "suggestion": string },
+  "cta": { "score": number (0-100), "feedback": string, "suggestion": string },
   "overallScore": number (0-100),
   "summary": string
 }
 Türkçe, yapıcı ve uygulanabilir geri bildirim ver.`,
     );
-    return result ?? mockReelsFeedback(text);
+    return result;
   }
 }

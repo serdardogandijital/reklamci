@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Users, Zap, MessageSquare, TrendingUp, ArrowUpRight } from 'lucide-react';
+import { Users, Zap, MessageSquare, TrendingUp, ArrowUpRight, Bot, Send } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { AnalyticsData } from '@/lib/types';
 import { useAppStore } from '@/store/app';
@@ -104,7 +104,6 @@ export default function DashboardPage() {
         <h2 className="mb-4 text-base font-semibold text-slate-700">Hızlı Erişim</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            // Otomasyon ve AI Agent geçici olarak pasif (kullanıcı isteği)
             {
               title: 'İçerik Üret',
               desc: 'Virale araçlarıyla içerik oluştur',
@@ -112,6 +111,38 @@ export default function DashboardPage() {
               color: 'bg-pink-50 hover:bg-pink-100',
               icon: TrendingUp,
               textColor: 'text-pink-700',
+            },
+            {
+              title: 'AI Agent',
+              desc: 'DM otomasyonu + ChatGPT tarzı sohbet',
+              href: '/ai-agent',
+              color: 'bg-violet-50 hover:bg-violet-100',
+              icon: Bot,
+              textColor: 'text-violet-700',
+            },
+            {
+              title: 'Mesajlar',
+              desc: 'Gelen kutusu ve konuşmalar',
+              href: '/inbox',
+              color: 'bg-sky-50 hover:bg-sky-100',
+              icon: MessageSquare,
+              textColor: 'text-sky-700',
+            },
+            {
+              title: 'Otomasyonlar',
+              desc: 'Keyword ve yorum-DM kuralları',
+              href: '/automations',
+              color: 'bg-amber-50 hover:bg-amber-100',
+              icon: Zap,
+              textColor: 'text-amber-700',
+            },
+            {
+              title: 'Broadcast',
+              desc: 'Toplu mesaj gönderimi',
+              href: '/broadcasts',
+              color: 'bg-emerald-50 hover:bg-emerald-100',
+              icon: Send,
+              textColor: 'text-emerald-700',
             },
           ].map((item) => (
             <a

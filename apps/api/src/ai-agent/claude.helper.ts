@@ -1,12 +1,18 @@
 /**
  * Claude yardımcısı.
- * ANTHROPIC_API_KEY varsa gerçek Claude çağrısı yapar.
- * Yoksa şablon Türkçe cevap döner.
+ * Gerçek Claude çağrısı yapar — mock/fake cevap YOK.
+ * Key yoksa veya 3 denemede başarısız olursa hata fırlatır.
+ * Çok turlu sohbeti (history) destekler.
  */
 
 import Anthropic from '@anthropic-ai/sdk';
 
 const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-4-6';
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 export interface ClaudeOptions {
   /** AI agent'ın adı */
@@ -21,8 +27,12 @@ export interface ClaudeOptions {
   language?: string;
   /** RAG'dan gelen bağlam metinleri */
   contextChunks?: string[];
+  /** Önceki sohbet geçmişi (çok turlu hafıza) */
+  history?: ChatTurn[];
   /** Kullanıcı mesajı */
   userMessage: string;
+  /** Maksimum çıktı token'ı (DM için kısa, sohbet için uzun) */
+  maxTokens?: number;
 }
 
 function buildSystemPrompt(opts: ClaudeOptions): string {
@@ -48,32 +58,36 @@ function buildSystemPrompt(opts: ClaudeOptions): string {
   return system;
 }
 
-/** Claude ile cevap üret */
+/** Claude ile cevap üret — gerçek, retry'lı, mock yok */
 export async function generateReply(opts: ClaudeOptions): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
-
   if (!apiKey) {
-    // Mock cevap
-    const contextSummary = opts.contextChunks?.length
-      ? `Bilgi tabanında şu konular bulundu: ${opts.contextChunks.slice(0, 2).join(' | ').slice(0, 100)}...`
-      : 'Bilgi tabanında ilgili kayıt bulunamadı.';
-    return `Merhaba! ${opts.agentName || 'AI Asistan'} olarak mesajınızı aldım. ${contextSummary} [Mock mod — gerçek API key ekleyin]`;
+    throw new Error('ANTHROPIC_API_KEY tanımlı değil — AI cevabı üretilemez.');
   }
 
-  try {
-    const client = new Anthropic({ apiKey });
-    const response = await client.messages.create({
-      model: AI_MODEL,
-      max_tokens: 512,
-      system: buildSystemPrompt(opts),
-      messages: [{ role: 'user', content: opts.userMessage }],
-    });
+  const client = new Anthropic({ apiKey });
+  const messages: ChatTurn[] = [
+    ...(opts.history ?? []),
+    { role: 'user', content: opts.userMessage },
+  ];
 
-    const block = response.content[0];
-    if (block.type === 'text') return block.text;
-    return 'Cevap üretilemedi.';
-  } catch (err) {
-    console.error('[claude] API hatası:', err);
-    return 'Şu an teknik bir sorun yaşıyoruz, lütfen daha sonra tekrar deneyin.';
+  let lastErr: unknown = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await client.messages.create({
+        model: AI_MODEL,
+        max_tokens: opts.maxTokens ?? 512,
+        system: buildSystemPrompt(opts),
+        messages,
+      });
+      const block = response.content[0];
+      if (block?.type === 'text' && block.text.trim()) return block.text;
+      lastErr = new Error('boş cevap');
+    } catch (err) {
+      lastErr = err;
+      console.error(`[claude] API hatası (deneme ${attempt}):`, err);
+      await new Promise((r) => setTimeout(r, 400 * attempt));
+    }
   }
+  throw new Error(`Claude cevabı 3 denemede üretilemedi: ${String(lastErr)}`);
 }

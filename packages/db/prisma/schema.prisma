@@ -279,6 +279,34 @@ model AiAgent {
   updatedAt   DateTime @updatedAt
 
   documents   KnowledgeDocument[]
+  chatSessions AgentChatSession[]
+}
+
+/// ChatGPT tarzı kalıcı agent sohbeti — oturum
+model AgentChatSession {
+  id        String   @id @default(uuid())
+  agentId   String
+  agent     AiAgent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  title     String?  // ilk mesajdan otomatik başlık
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  AgentChatMessage[]
+
+  @@index([agentId, updatedAt])
+}
+
+/// Agent sohbet mesajı
+model AgentChatMessage {
+  id          String   @id @default(uuid())
+  sessionId   String
+  session     AgentChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role        String   // 'user' | 'assistant'
+  content     String   @db.Text
+  contextUsed Int?     // bu cevapta kullanılan RAG chunk sayısı
+  createdAt   DateTime @default(now())
+
+  @@index([sessionId, createdAt])
 }
 
 enum TrainingStatus {

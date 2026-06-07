@@ -246,6 +246,124 @@ export class AiAgentService {
   }
 
   // ──────────────────────────────────────────────
+  // ChatGPT tarzı kalıcı sohbet (oturum + geçmiş)
+  // ──────────────────────────────────────────────
+
+  /** Oturumu yükle + workspace sahipliğini doğrula */
+  private async assertSessionOwnership(sessionId: string, workspaceId: string) {
+    const session = await this.prisma.agentChatSession.findUnique({
+      where: { id: sessionId },
+      include: { agent: true },
+    });
+    if (!session) throw new NotFoundException('Sohbet oturumu bulunamadı.');
+    await this.assertAccountOwnership(session.agent.accountId, workspaceId);
+    return session;
+  }
+
+  /** Yeni sohbet oturumu aç */
+  async createChatSession(agentId: string, workspaceId: string) {
+    const agent = await this.prisma.aiAgent.findUnique({ where: { id: agentId } });
+    if (!agent) throw new NotFoundException('Agent bulunamadı.');
+    await this.assertAccountOwnership(agent.accountId, workspaceId);
+    return this.prisma.agentChatSession.create({
+      data: { agentId },
+    });
+  }
+
+  /** Agent'ın sohbet oturumlarını listele (son mesaj önizlemesiyle) */
+  async listChatSessions(agentId: string, workspaceId: string) {
+    const agent = await this.prisma.aiAgent.findUnique({ where: { id: agentId } });
+    if (!agent) throw new NotFoundException('Agent bulunamadı.');
+    await this.assertAccountOwnership(agent.accountId, workspaceId);
+    return this.prisma.agentChatSession.findMany({
+      where: { agentId },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        _count: { select: { messages: true } },
+      },
+    });
+  }
+
+  /** Bir oturumun tüm mesajlarını getir */
+  async getChatMessages(sessionId: string, workspaceId: string) {
+    await this.assertSessionOwnership(sessionId, workspaceId);
+    return this.prisma.agentChatMessage.findMany({
+      where: { sessionId },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /** Oturumu sil */
+  async deleteChatSession(sessionId: string, workspaceId: string) {
+    await this.assertSessionOwnership(sessionId, workspaceId);
+    await this.prisma.agentChatSession.delete({ where: { id: sessionId } });
+    return { ok: true };
+  }
+
+  /** Sohbette mesaj gönder — geçmiş + RAG ile gerçek Claude cevabı, ikisini de kaydet */
+  async sendChatMessage(sessionId: string, message: string, workspaceId: string) {
+    const text = (message ?? '').trim();
+    if (!text) throw new NotFoundException('Mesaj boş olamaz.');
+    const session = await this.assertSessionOwnership(sessionId, workspaceId);
+    const agent = session.agent;
+
+    // Kullanıcı mesajını kaydet
+    await this.prisma.agentChatMessage.create({
+      data: { sessionId, role: 'user', content: text },
+    });
+
+    // Önceki geçmişi yükle (son 20 mesaj, kronolojik) — yeni kullanıcı mesajı dahil
+    const recent = await this.prisma.agentChatMessage.findMany({
+      where: { sessionId },
+      orderBy: { createdAt: 'desc' },
+      take: 21,
+    });
+    const ordered = recent.reverse();
+    // Son mesaj (az önce eklenen kullanıcı mesajı) userMessage olarak gider; gerisi history
+    const history = ordered.slice(0, -1).map((m) => ({
+      role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+      content: m.content,
+    }));
+
+    // RAG: bilgi tabanında ara
+    const contextChunks = await this.searchKnowledge(agent.id, text);
+
+    // Gerçek Claude cevabı (mock yok — hata olursa propagate)
+    const reply = await generateReply({
+      agentName: agent.name,
+      role: agent.role ?? undefined,
+      tone: agent.tone ?? undefined,
+      instructions: agent.instructions ?? undefined,
+      language: agent.language,
+      contextChunks,
+      history,
+      userMessage: text,
+      maxTokens: 1024,
+    });
+
+    // Asistan cevabını kaydet
+    const assistantMsg = await this.prisma.agentChatMessage.create({
+      data: { sessionId, role: 'assistant', content: reply, contextUsed: contextChunks.length },
+    });
+
+    // Oturumu güncelle: ilk mesajdan başlık türet + updatedAt
+    await this.prisma.agentChatSession.update({
+      where: { id: sessionId },
+      data: {
+        ...(session.title ? {} : { title: text.slice(0, 60) }),
+        updatedAt: new Date(),
+      },
+    });
+
+    return {
+      reply,
+      messageId: assistantMsg.id,
+      contextUsed: contextChunks.length,
+      sessionId,
+    };
+  }
+
+  // ──────────────────────────────────────────────
   // Otomatik DM cevabı — ig.message.received dinler
   // ──────────────────────────────────────────────
 

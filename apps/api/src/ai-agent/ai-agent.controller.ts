@@ -8,6 +8,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -121,5 +122,61 @@ export class AiAgentController {
     if (!dto.message) throw new BadRequestException('message zorunlu.');
     if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
     return this.agentSvc.simulate(id, dto.message, user.workspaceId);
+  }
+
+  // ─── ChatGPT tarzı kalıcı sohbet ───
+
+  /** POST /api/ai-agent/:id/chat/sessions — Yeni sohbet oturumu */
+  @Post(':id/chat/sessions')
+  @HttpCode(HttpStatus.CREATED)
+  async createChatSession(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.agentSvc.createChatSession(id, user.workspaceId);
+  }
+
+  /** GET /api/ai-agent/:id/chat/sessions — Oturum listesi */
+  @Get(':id/chat/sessions')
+  async listChatSessions(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.agentSvc.listChatSessions(id, user.workspaceId);
+  }
+
+  /** GET /api/ai-agent/chat/sessions/:sessionId/messages — Oturum mesajları */
+  @Get('chat/sessions/:sessionId/messages')
+  async getChatMessages(
+    @Param('sessionId') sessionId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.agentSvc.getChatMessages(sessionId, user.workspaceId);
+  }
+
+  /** POST /api/ai-agent/chat/sessions/:sessionId/messages — Mesaj gönder */
+  @Post('chat/sessions/:sessionId/messages')
+  @HttpCode(HttpStatus.OK)
+  async sendChatMessage(
+    @Param('sessionId') sessionId: string,
+    @Body() dto: SimulateDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!dto.message) throw new BadRequestException('message zorunlu.');
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.agentSvc.sendChatMessage(sessionId, dto.message, user.workspaceId);
+  }
+
+  /** DELETE /api/ai-agent/chat/sessions/:sessionId — Oturumu sil */
+  @Delete('chat/sessions/:sessionId')
+  async deleteChatSession(
+    @Param('sessionId') sessionId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.agentSvc.deleteChatSession(sessionId, user.workspaceId);
   }
 }

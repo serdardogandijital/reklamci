@@ -309,6 +309,189 @@ function ReelsIdeasResult({ data }: { data: ReelsData }) {
   );
 }
 
+// ─── İçerik analizi sonucu (gerçek backend şekli) ───
+interface AnalyzeData {
+  overallScore?: number;
+  virality?: { score?: number; comment?: string };
+  engagement?: { score?: number; comment?: string };
+  readability?: { score?: number; comment?: string };
+  recommendations?: string[];
+  topHashtags?: string[];
+  analyzedText?: string;
+}
+
+function ScoreBar({ label, value, color }: { label: string; value?: number; color: string }) {
+  if (value == null) return null;
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-xs">
+        <span className="text-white/60">{label}</span>
+        <span className="font-bold text-white/80">{value}/100</span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function AnalyzeResult({ data }: { data: AnalyzeData }) {
+  const hasAny =
+    data.overallScore != null ||
+    data.virality ||
+    data.recommendations?.length ||
+    data.topHashtags?.length;
+  if (!hasAny) return null;
+  return (
+    <div className="flex flex-col gap-4">
+      {data.overallScore != null && (
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-xl font-extrabold text-brand-300">
+            {data.overallScore}
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white">Genel Puan</p>
+            <p className="text-xs text-white/50">100 üzerinden</p>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-2.5">
+        <ScoreBar label="Virallik" value={data.virality?.score} color="bg-pink-400" />
+        <ScoreBar label="Etkileşim" value={data.engagement?.score} color="bg-emerald-400" />
+        <ScoreBar label="Okunabilirlik" value={data.readability?.score} color="bg-sky-400" />
+      </div>
+      {(data.virality?.comment || data.engagement?.comment || data.readability?.comment) && (
+        <ul className="flex flex-col gap-1 text-xs text-white/65">
+          {data.virality?.comment && <li>🔥 {data.virality.comment}</li>}
+          {data.engagement?.comment && <li>💬 {data.engagement.comment}</li>}
+          {data.readability?.comment && <li>📖 {data.readability.comment}</li>}
+        </ul>
+      )}
+      {data.recommendations?.length ? (
+        <div>
+          <p className="mb-1.5 text-xs font-bold text-amber-400">Öneriler</p>
+          <ul className="space-y-1">
+            {data.recommendations.map((s, i) => (
+              <li key={i} className="text-sm text-white/80">→ {s}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {data.topHashtags?.length ? (
+        <div className="flex flex-wrap gap-1">
+          {data.topHashtags.map((h, i) => (
+            <span key={i} className="rounded-md bg-brand-500/15 px-2 py-0.5 text-[11px] text-brand-300">
+              {h}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ─── Profil optimizasyonu sonucu (gerçek backend şekli) ───
+interface ProfileOptData {
+  username?: string;
+  currentScore?: number;
+  improvements?: Array<{ field?: string; suggestion?: string; priority?: string }>;
+  estimatedGrowth?: string;
+}
+
+function priorityColor(p?: string) {
+  const v = (p ?? '').toLowerCase();
+  if (v.startsWith('y')) return 'bg-red-500/15 text-red-300'; // yüksek
+  if (v.startsWith('o')) return 'bg-amber-500/15 text-amber-300'; // orta
+  return 'bg-white/10 text-white/60'; // düşük
+}
+
+function ProfileOptResult({ data }: { data: ProfileOptData }) {
+  if (data.currentScore == null && !data.improvements?.length) return null;
+  return (
+    <div className="flex flex-col gap-4">
+      {data.currentScore != null && (
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-xl font-extrabold text-violet-300">
+            {data.currentScore}
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white">Mevcut Profil Puanı</p>
+            {data.estimatedGrowth && <p className="text-xs text-emerald-300">{data.estimatedGrowth}</p>}
+          </div>
+        </div>
+      )}
+      {data.improvements?.length ? (
+        <ul className="flex flex-col gap-2">
+          {data.improvements.map((imp, i) => (
+            <li key={i} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-white">{imp.field}</span>
+                {imp.priority && (
+                  <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${priorityColor(imp.priority)}`}>
+                    {imp.priority}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-white/75">{imp.suggestion}</p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+// ─── Reels geri bildirimi sonucu (gerçek backend şekli) ───
+interface ReelsFeedbackPart {
+  score?: number;
+  feedback?: string;
+  suggestion?: string;
+}
+interface ReelsFeedbackData {
+  hook?: ReelsFeedbackPart;
+  structure?: ReelsFeedbackPart;
+  cta?: ReelsFeedbackPart;
+  overallScore?: number;
+  summary?: string;
+}
+
+function FeedbackBlock({ title, part, accent }: { title: string; part?: ReelsFeedbackPart; accent: string }) {
+  if (!part || (part.score == null && !part.feedback && !part.suggestion)) return null;
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className={`text-sm font-bold ${accent}`}>{title}</span>
+        {part.score != null && <span className="text-sm font-bold text-white/80">{part.score}/100</span>}
+      </div>
+      {part.feedback && <p className="text-sm text-white/75">{part.feedback}</p>}
+      {part.suggestion && <p className="mt-1 text-xs text-emerald-300">💡 {part.suggestion}</p>}
+    </div>
+  );
+}
+
+function ReelsFeedbackResult({ data }: { data: ReelsFeedbackData }) {
+  if (data.overallScore == null && !data.hook && !data.structure && !data.cta && !data.summary) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {data.overallScore != null && (
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-xl font-extrabold text-blue-300">
+            {data.overallScore}
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white">Reels Puanı</p>
+            <p className="text-xs text-white/50">100 üzerinden</p>
+          </div>
+        </div>
+      )}
+      {data.summary && <p className="text-sm leading-relaxed text-white/85">{data.summary}</p>}
+      <FeedbackBlock title="Hook" part={data.hook} accent="text-sky-300" />
+      <FeedbackBlock title="Yapı" part={data.structure} accent="text-violet-300" />
+      <FeedbackBlock title="CTA" part={data.cta} accent="text-blue-300" />
+    </div>
+  );
+}
+
 interface Tool {
   id: string;
   title: string;
@@ -347,39 +530,7 @@ const TOOLS: Tool[] = [
     placeholder: 'İçerik metnini veya bağlantısını yapıştır',
     endpoint: '/virale/analyze',
     buildPayload: (input) => ({ text: input }),
-    render: (data) => {
-      const d = data as { score?: number; strengths?: string[]; improvements?: string[] };
-      return (
-        <div className="flex flex-col gap-3">
-          {d.score != null && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-white/70">Puan:</span>
-              <span className="text-xl font-bold text-brand-300">{d.score}/10</span>
-            </div>
-          )}
-          {d.strengths && (
-            <div>
-              <p className="mb-1 text-xs font-bold text-emerald-400">Güçlü Yönler</p>
-              <ul className="space-y-1">
-                {d.strengths.map((s, i) => (
-                  <li key={i} className="text-sm text-white/80">✓ {s}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {d.improvements && (
-            <div>
-              <p className="mb-1 text-xs font-bold text-amber-400">İyileştirmeler</p>
-              <ul className="space-y-1">
-                {d.improvements.map((s, i) => (
-                  <li key={i} className="text-sm text-white/80">→ {s}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      );
-    },
+    render: (data) => <AnalyzeResult data={data as AnalyzeData} />,
   },
   {
     id: 'reels-ideas',
@@ -403,22 +554,7 @@ const TOOLS: Tool[] = [
     placeholder: 'Analiz edilecek içerik / tema',
     endpoint: '/virale/analyze',
     buildPayload: (input) => ({ text: input }),
-    render: (data) => {
-      const d = data as { score?: number; strengths?: string[]; improvements?: string[] };
-      return (
-        <div className="text-sm text-white/80">
-          {d.score != null && (
-            <p className="mb-2 font-semibold text-brand-300">Genel puan: {d.score}/10</p>
-          )}
-          {d.strengths?.map((s, i) => (
-            <p key={`s${i}`}>✓ {s}</p>
-          ))}
-          {d.improvements?.map((s, i) => (
-            <p key={`i${i}`} className="text-amber-300">→ {s}</p>
-          ))}
-        </div>
-      );
-    },
+    render: (data) => <AnalyzeResult data={data as AnalyzeData} />,
   },
   {
     id: 'content-plan',
@@ -431,17 +567,47 @@ const TOOLS: Tool[] = [
     endpoint: '/virale/content-plan',
     buildPayload: (input) => ({ niche: input, days: 30 }),
     render: (data) => {
-      const d = data as { plan?: Array<{ day: number; type: string; topic: string }> };
+      const d = data as {
+        plan?: Array<{ day: number; contentType?: string; topic: string; platform?: string; bestTime?: string }>;
+        summary?: { reels?: number; carousels?: number; stories?: number; posts?: number };
+      };
       if (!d.plan?.length) return null;
       return (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {d.plan.slice(0, 12).map((item) => (
-            <div key={item.day} className="rounded-lg bg-white/5 p-3 text-sm">
-              <span className="text-xs font-bold text-emerald-400">Gün {item.day}</span>
-              <div className="font-medium text-white">{item.topic}</div>
-              <div className="text-xs text-white/50">{item.type}</div>
+        <div className="flex flex-col gap-3">
+          {d.summary && (
+            <div className="flex flex-wrap gap-2 text-xs">
+              {d.summary.reels != null && (
+                <span className="rounded-md bg-pink-500/15 px-2 py-1 text-pink-300">{d.summary.reels} Reels</span>
+              )}
+              {d.summary.carousels != null && (
+                <span className="rounded-md bg-amber-500/15 px-2 py-1 text-amber-300">{d.summary.carousels} Carousel</span>
+              )}
+              {d.summary.stories != null && (
+                <span className="rounded-md bg-violet-500/15 px-2 py-1 text-violet-300">{d.summary.stories} Hikaye</span>
+              )}
+              {d.summary.posts != null && (
+                <span className="rounded-md bg-sky-500/15 px-2 py-1 text-sky-300">{d.summary.posts} Gönderi</span>
+              )}
             </div>
-          ))}
+          )}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {d.plan.slice(0, 12).map((item) => (
+              <div key={item.day} className="rounded-lg bg-white/5 p-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-400">Gün {item.day}</span>
+                  {item.bestTime && <span className="text-[10px] text-white/40">{item.bestTime}</span>}
+                </div>
+                <div className="font-medium text-white">{item.topic}</div>
+                <div className="text-xs text-white/50">
+                  {item.contentType}
+                  {item.platform ? ` · ${item.platform}` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+          {d.plan.length > 12 && (
+            <p className="text-center text-xs text-white/40">+{d.plan.length - 12} gün daha</p>
+          )}
         </div>
       );
     },
@@ -456,26 +622,7 @@ const TOOLS: Tool[] = [
     placeholder: '',
     endpoint: '/virale/profile-optimization',
     buildPayload: (_, accountId) => ({ accountId }),
-    render: (data) => {
-      const d = data as { suggestions?: string[]; bio?: string };
-      return (
-        <div className="flex flex-col gap-3">
-          {d.bio && (
-            <div className="rounded-xl bg-violet-500/10 p-3">
-              <p className="mb-1 text-xs font-bold text-violet-300">Önerilen Bio</p>
-              <p className="text-sm text-white/85">{d.bio}</p>
-            </div>
-          )}
-          {d.suggestions && (
-            <ul className="flex flex-col gap-1.5">
-              {d.suggestions.map((s, i) => (
-                <li key={i} className="text-sm text-white/80">→ {s}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      );
-    },
+    render: (data) => <ProfileOptResult data={data as ProfileOptData} />,
   },
   {
     id: 'reels-feedback',
@@ -487,40 +634,7 @@ const TOOLS: Tool[] = [
     placeholder: 'Reels senaryonu / metnini yapıştır',
     endpoint: '/virale/reels-feedback',
     buildPayload: (input) => ({ text: input }),
-    render: (data) => {
-      const d = data as {
-        overall?: string;
-        hookScore?: number;
-        ctaScore?: number;
-        suggestions?: string[];
-      };
-      return (
-        <div className="flex flex-col gap-3">
-          {d.overall && <p className="text-sm leading-relaxed text-white/85">{d.overall}</p>}
-          <div className="grid grid-cols-2 gap-2">
-            {d.hookScore != null && (
-              <div className="rounded-lg bg-sky-500/10 p-2 text-center">
-                <p className="text-xs font-medium text-sky-300">Hook</p>
-                <p className="text-lg font-bold text-sky-200">{d.hookScore}/10</p>
-              </div>
-            )}
-            {d.ctaScore != null && (
-              <div className="rounded-lg bg-blue-500/10 p-2 text-center">
-                <p className="text-xs font-medium text-blue-300">CTA</p>
-                <p className="text-lg font-bold text-blue-200">{d.ctaScore}/10</p>
-              </div>
-            )}
-          </div>
-          {d.suggestions && (
-            <ul className="flex flex-col gap-1">
-              {d.suggestions.map((s, i) => (
-                <li key={i} className="text-sm text-white/80">• {s}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      );
-    },
+    render: (data) => <ReelsFeedbackResult data={data as ReelsFeedbackData} />,
   },
 ];
 
