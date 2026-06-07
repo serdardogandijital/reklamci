@@ -21,13 +21,8 @@ import {
   type AspectRatio,
   type ImageQuality,
 } from './image.helper';
-import {
-  fetchProfile,
-  fetchPost,
-  searchPosts,
-  fetchAccountPosts,
-  isProfileUrl,
-} from './instagram-data.helper';
+import { fetchProfile, isProfileUrl } from './instagram-data.helper';
+import { InstagramService } from '../instagram/instagram.service';
 
 const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-4-6';
 
@@ -36,7 +31,10 @@ export class ViraleService {
   private readonly logger = new Logger(ViraleService.name);
   private readonly client: Anthropic | null;
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly instagram: InstagramService,
+  ) {
     const key = process.env.ANTHROPIC_API_KEY;
     this.client = key ? new Anthropic({ apiKey: key }) : null;
     if (!this.client) {
@@ -350,9 +348,12 @@ Türkçe yaz. Çeşitli içerik tipleri (Eğitici, Motivasyon, Reels, Carousel, 
           input = `Profil: @${p.username} (${p.fullName ?? ''}). Takipçi: ${p.followers ?? '?'}, Takip: ${p.following ?? '?'}, Gönderi: ${p.posts ?? '?'}. Bio: ${p.bio ?? 'çekilemedi'}.`;
           meta = `@${p.username} profili`;
         } else {
-          const post = await fetchPost(url);
-          input = `Caption: ${post.caption ?? ''}\nBeğeni: ${post.likes ?? '?'}, Yorum: ${post.comments ?? '?'}, İzlenme: ${post.views ?? '?'}, Hesap: @${post.author ?? '?'}`;
-          meta = `@${post.author ?? ''} gönderisi`;
+          // Tek bir post/reel URL'sinin caption'ı Instagram tarafından auth'suz verilmiyor;
+          // Graph API yalnızca bağlı hesabın kendi medyasını verir. Dürüst yönlendirme:
+          throw new Error(
+            'Tek gönderi/reel linkinin içeriği Instagram tarafından dışarıya kapalı. ' +
+              'Profil linki yapıştır (örn. instagram.com/kullanici) ya da caption metnini elle yapıştır.',
+          );
         }
       } catch (err) {
         throw new ServiceUnavailableException(
@@ -396,13 +397,33 @@ Türkçe, yapıcı ve somut öneriler ver.`,
     const account = await this.assertAccountOwnership(accountId, workspaceId);
     const target = (username || account.username).replace(/^@/, '').trim();
 
-    let profile;
+    // Bağlı gerçek hesap varsa resmi Graph Business Discovery (zengin: bio + media),
+    // yoksa ücretsiz public OG scrape (isim + sayılar). Mock/fake YOK.
+    let profile: any;
     try {
-      profile = await fetchProfile(target);
-    } catch (err) {
-      throw new ServiceUnavailableException(
-        err instanceof Error ? err.message : 'Profil verisi çekilemedi.',
-      );
+      if (this.instagram.isConnected()) {
+        const bd = await this.instagram.getBusinessDiscovery(accountId, target);
+        profile = {
+          username: bd.username,
+          fullName: bd.fullName,
+          followers: bd.followers,
+          following: bd.following,
+          posts: bd.posts,
+          bio: bd.bio,
+          source: 'graph',
+        };
+      } else {
+        profile = await fetchProfile(target);
+      }
+    } catch {
+      // Graph başarısızsa (ör. hedef işletme hesabı değil) ücretsiz scrape'e düş
+      try {
+        profile = await fetchProfile(target);
+      } catch (e2) {
+        throw new ServiceUnavailableException(
+          e2 instanceof Error ? e2.message : 'Profil verisi çekilemedi.',
+        );
+      }
     }
 
     const isCompetitor = !!username && target !== account.username;
@@ -416,7 +437,7 @@ GERÇEK profil verisi:
 - Takipçi: ${profile.followers ?? 'bilinmiyor'}
 - Takip: ${profile.following ?? 'bilinmiyor'}
 - Gönderi sayısı: ${profile.posts ?? 'bilinmiyor'}
-- Bio: ${profile.bio ?? '(bio çekilemedi — APIFY_TOKEN ile gelir)'}
+- Bio: ${profile.bio ?? '(bio yalnızca bağlı Graph API ile gelir)'}
 JSON formatı:
 {
   "username": string,
@@ -431,32 +452,46 @@ Türkçe, pratik ve uygulanabilir öneriler ver. Takipçi/takip oranı, gönderi
   }
 
   // ──────────────────────────────────────────────
-  // Video/içerik arama — niş bazlı (gerçek, Apify)
+  // Video/içerik arama — niş bazlı (resmi Graph hashtag araması)
   // ──────────────────────────────────────────────
 
-  async searchVideos(query: string) {
-    let posts;
-    try {
-      posts = await searchPosts(query, 12);
-    } catch (err) {
+  async searchVideos(_query: string) {
+    // Resmi Graph hashtag araması (ig_hashtag_search) bağlı hesap gerektirir.
+    if (!this.instagram.isConnected()) {
       throw new ServiceUnavailableException(
-        err instanceof Error ? err.message : 'Arama yapılamadı.',
+        'Video/içerik arama bağlı bir Instagram işletme hesabı gerektirir. Önce hesabını bağla.',
       );
     }
-    return { query, count: posts.length, posts };
+    throw new ServiceUnavailableException(
+      'Hashtag araması yakında — bağlı hesabınla resmi Graph hashtag erişimi eklenecek.',
+    );
   }
 
   // ──────────────────────────────────────────────
-  // İçerik analizi — hesabın en iyi/zayıf postları (gerçek, Apify)
+  // İçerik analizi — hesabın en iyi/zayıf postları (resmi Graph)
   // ──────────────────────────────────────────────
 
   async analyzeAccountContent(accountId: string, workspaceId: string, username?: string) {
     const account = await this.assertAccountOwnership(accountId, workspaceId);
     const target = (username || account.username).replace(/^@/, '').trim();
+    const isOwn = !username || target === account.username;
 
-    let posts;
+    if (!this.instagram.isConnected()) {
+      throw new ServiceUnavailableException(
+        'İçerik analizi gerçek gönderi metrikleri gerektirir. Önce Instagram hesabını bağla.',
+      );
+    }
+
+    // Kendi hesap → fetchMedia (beğeni/yorum); başka hesap → Business Discovery media
+    let posts: Array<{ likes?: number | null; comments?: number | null; caption?: string | null }>;
     try {
-      posts = await fetchAccountPosts(target, 12);
+      if (isOwn) {
+        const media = await this.instagram.fetchMedia(accountId);
+        posts = media.map((m) => ({ likes: m.likeCount, comments: m.commentsCount, caption: m.caption }));
+      } else {
+        const bd = await this.instagram.getBusinessDiscovery(accountId, target);
+        posts = bd.media.map((m) => ({ likes: m.likes, comments: m.comments, caption: m.caption }));
+      }
     } catch (err) {
       throw new ServiceUnavailableException(
         err instanceof Error ? err.message : 'Hesap gönderileri çekilemedi.',
@@ -469,7 +504,7 @@ Türkçe, pratik ve uygulanabilir öneriler ver. Takipçi/takip oranı, gönderi
     const summary = posts
       .map(
         (p, i) =>
-          `${i + 1}. beğeni:${p.likes ?? '?'} yorum:${p.comments ?? '?'} izlenme:${p.views ?? '?'} | ${(p.caption ?? '').slice(0, 80)}`,
+          `${i + 1}. beğeni:${p.likes ?? '?'} yorum:${p.comments ?? '?'} | ${(p.caption ?? '').slice(0, 80)}`,
       )
       .join('\n');
 

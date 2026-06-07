@@ -1140,11 +1140,10 @@ export default function ViralePage() {
           .catch(() => {});
       }
     },
-    onError: (_e, vars) => {
-      setThread((p) => [
-        ...p,
-        { role: 'ai', toolId: vars.tool.id, text: 'Üzgünüm, üretemedim. Tekrar dene.' },
-      ]);
+    onError: (e: any, vars) => {
+      const msg =
+        e?.response?.data?.message ?? 'Üzgünüm, üretemedim. Tekrar dene.';
+      setThread((p) => [...p, { role: 'ai', toolId: vars.tool.id, text: msg }]);
     },
   });
 

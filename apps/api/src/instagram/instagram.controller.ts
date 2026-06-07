@@ -72,7 +72,7 @@ export class InstagramController {
       process.env.META_REDIRECT_URI ?? 'http://localhost:4100/api/instagram/callback',
     );
     const scope = encodeURIComponent(
-      'instagram_basic,instagram_manage_messages,instagram_manage_comments,pages_show_list,pages_read_engagement',
+      'instagram_basic,instagram_manage_insights,instagram_manage_messages,instagram_manage_comments,pages_show_list,pages_read_engagement,business_management',
     );
     const oauthUrl = `https://www.facebook.com/dialog/oauth?client_id=${appId}&redirect_uri=${redirectUri}&scope=${scope}&response_type=code`;
 

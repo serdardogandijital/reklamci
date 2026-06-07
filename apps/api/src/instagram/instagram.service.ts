@@ -307,6 +307,57 @@ export class InstagramService {
     }
   }
 
+  // ─── Bağlı gerçek hesap var mı? ───────────────────────────────────────────
+  /** Bu hesap gerçek Graph API'ye bağlı mı (mock değil)? */
+  isConnected(): boolean {
+    return !this.isMock;
+  }
+
+  // ─── Business Discovery: rakip/herhangi public işletme hesabı ──────────────
+  /**
+   * Bağlı hesabın token'ıyla başka bir public işletme/creator hesabını sorgular.
+   * Resmi Graph API — scraping/Apify YOK. Mock modda hata fırlatır.
+   */
+  async getBusinessDiscovery(accountId: string, targetUsername: string) {
+    if (this.isMock) {
+      throw new Error('Business Discovery için gerçek bağlı Instagram hesabı gerekir.');
+    }
+    const token = await this.getAccessToken(accountId);
+    const account = await this.prisma.instagramAccount.findUnique({
+      where: { id: accountId },
+      select: { igUserId: true },
+    });
+    if (!account) throw new NotFoundException('Hesap bulunamadı');
+
+    const handle = targetUsername.replace(/^@/, '').trim();
+    const fields = `business_discovery.username(${handle}){username,name,biography,website,followers_count,follows_count,media_count,media.limit(12){caption,like_count,comments_count,media_type,permalink,timestamp,thumbnail_url,media_url}}`;
+
+    const res = await axios.get<any>(`${this.graphBaseUrl}/${account.igUserId}`, {
+      params: { fields, access_token: token },
+    });
+    const bd = res.data?.business_discovery;
+    if (!bd) throw new Error(`@${handle} için Business Discovery verisi alınamadı (işletme hesabı mı?).`);
+    return {
+      username: bd.username,
+      fullName: bd.name ?? null,
+      bio: bd.biography ?? null,
+      website: bd.website ?? null,
+      followers: bd.followers_count ?? null,
+      following: bd.follows_count ?? null,
+      posts: bd.media_count ?? null,
+      media: (bd.media?.data ?? []).map((m: any) => ({
+        url: m.permalink,
+        caption: m.caption ?? null,
+        likes: m.like_count ?? null,
+        comments: m.comments_count ?? null,
+        mediaType: m.media_type ?? null,
+        thumbnail: m.thumbnail_url ?? m.media_url ?? null,
+        timestamp: m.timestamp ?? null,
+      })),
+      source: 'graph' as const,
+    };
+  }
+
   // ─── Gelen DM işleme ──────────────────────────────────────────────────────
   // Contact upsert → Conversation upsert → Message INBOUND kaydet → event emit
 
