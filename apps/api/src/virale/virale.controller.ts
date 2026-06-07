@@ -6,7 +6,11 @@
 import {
   Controller,
   Post,
+  Get,
+  Delete,
   Body,
+  Query,
+  Param,
   UseGuards,
   BadRequestException,
   HttpCode,
@@ -96,5 +100,38 @@ export class ViraleController {
   ) {
     if (!dto.text) throw new BadRequestException('text zorunlu.');
     return this.viraleSvc.reelsFeedback(dto.text);
+  }
+
+  // ─── Kalıcı içerik arşivi (Galeri) ───
+
+  /** POST /api/virale/content — üretilen içeriği kaydet */
+  @Post('content')
+  @HttpCode(HttpStatus.CREATED)
+  async saveContent(
+    @Body() dto: { accountId: string; tool: string; title?: string; input?: string; data: unknown },
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!dto?.accountId || !dto?.tool) throw new BadRequestException('accountId ve tool zorunlu.');
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.saveContent(user.workspaceId, dto);
+  }
+
+  /** GET /api/virale/content?accountId=&tool= — kayıtlı içerikler */
+  @Get('content')
+  async listContent(
+    @Query('accountId') accountId: string,
+    @Query('tool') tool: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!accountId) throw new BadRequestException('accountId zorunlu.');
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.listContent(user.workspaceId, accountId, tool);
+  }
+
+  /** DELETE /api/virale/content/:id — içeriği sil */
+  @Delete('content/:id')
+  async deleteContent(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.deleteContent(user.workspaceId, id);
   }
 }

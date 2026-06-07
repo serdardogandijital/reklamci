@@ -114,6 +114,7 @@ model InstagramAccount {
   growthTools     GrowthTool[]
   analyticsEvents AnalyticsEvent[]
   posts           IgPost[]
+  viraleContents  ViraleContent[]
 }
 
 enum AccountStatus {
@@ -136,6 +137,20 @@ model IgPost {
   commentsCount Int?
   postedAt    DateTime?
   fetchedAt   DateTime @default(now())
+}
+
+// Virale ile üretilen AI içerikleri (carousel, reels fikri, plan vb.) — kalıcı arşiv
+model ViraleContent {
+  id        String   @id @default(uuid())
+  accountId String
+  account   InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tool      String   // carousel | reels-ideas | content-plan | analyze | profile-optimization | reels-feedback
+  title     String?  // kısa etiket
+  input     String?  // kullanıcının girdisi (konu/niş)
+  data      Json     // üretilen tam çıktı
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
 }
 
 // ─────────────────────────────────────────────────────────────

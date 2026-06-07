@@ -32,21 +32,72 @@ export class ViraleService {
   }
 
   // ──────────────────────────────────────────────
+  // Kalıcı içerik arşivi (DB)
+  // ──────────────────────────────────────────────
+
+  private async assertAccount(accountId: string, workspaceId: string) {
+    const acc = await this.prisma.instagramAccount.findUnique({ where: { id: accountId } });
+    if (!acc) throw new NotFoundException('Hesap bulunamadı');
+    if (acc.workspaceId !== workspaceId) throw new ForbiddenException('Bu hesap size ait değil');
+    return acc;
+  }
+
+  async saveContent(
+    workspaceId: string,
+    dto: { accountId: string; tool: string; title?: string; input?: string; data: unknown },
+  ): Promise<any> {
+    await this.assertAccount(dto.accountId, workspaceId);
+    return this.prisma.viraleContent.create({
+      data: {
+        accountId: dto.accountId,
+        tool: dto.tool,
+        title: dto.title ?? null,
+        input: dto.input ?? null,
+        data: (dto.data ?? {}) as object,
+      },
+    });
+  }
+
+  async listContent(workspaceId: string, accountId: string, tool?: string): Promise<any> {
+    await this.assertAccount(accountId, workspaceId);
+    return this.prisma.viraleContent.findMany({
+      where: { accountId, ...(tool ? { tool } : {}) },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async deleteContent(workspaceId: string, id: string) {
+    const item = await this.prisma.viraleContent.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException('İçerik bulunamadı');
+    await this.assertAccount(item.accountId, workspaceId);
+    await this.prisma.viraleContent.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  // ──────────────────────────────────────────────
   // Yardımcı: Claude çağrısı + JSON parse
   // ──────────────────────────────────────────────
 
-  private async askClaude(prompt: string): Promise<unknown> {
+  private async askClaude(prompt: string, maxTokens = 4096): Promise<unknown> {
     if (!this.client) return null;
     try {
       const res = await this.client.messages.create({
         model: AI_MODEL,
-        max_tokens: 2048,
-        system: 'Sen bir Türk sosyal medya içerik uzmanısın. Yanıtlarını HER ZAMAN geçerli JSON formatında ver, markdown kullanma, sadece JSON obje döndür.',
+        max_tokens: maxTokens,
+        system:
+          'Sen bir Türk sosyal medya içerik uzmanısın. Yanıtlarını HER ZAMAN geçerli ve TAM JSON formatında ver, markdown kullanma, sadece JSON obje döndür. Çıktıyı tamamlamadan kesme.',
         messages: [{ role: 'user', content: prompt }],
       });
-      const text = res.content[0].type === 'text' ? res.content[0].text : '';
-      // JSON parse — Claude bazen ```json ``` içinde döner
-      const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      if (res.stop_reason === 'max_tokens') {
+        this.logger.warn('[virale] çıktı max_tokens ile kesildi — mock kullanılacak');
+        return null;
+      }
+      const text = res.content[0]?.type === 'text' ? res.content[0].text : '';
+      // JSON parse — Claude bazen ```json ``` içinde döner; ilk { ... son } arasını al
+      let cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const first = cleaned.indexOf('{');
+      const last = cleaned.lastIndexOf('}');
+      if (first >= 0 && last > first) cleaned = cleaned.slice(first, last + 1);
       return JSON.parse(cleaned);
     } catch (err) {
       this.logger.error('[virale] Claude hatası:', err);
@@ -100,14 +151,21 @@ Türkçe yaz. headline ve body KISA olsun — slayta sığacak.`,
 
   async generateReelsIdeas(niche: string) {
     const result = await this.askClaude(
-      `"${niche}" nişi için 5 viral Reels fikri üret.
-JSON formatı:
+      `"${niche}" nişi için 4 viral Reels fikri üret.
+SADECE JSON döndür:
 {
   "niche": string,
-  "ideas": [{ "title": string, "hook": string, "format": string }],
-  "viralTips": string[]
+  "ideas": [{
+    "title": string,       // kısa
+    "hook": string,        // tek cümle
+    "format": string,      // 2-3 kelime
+    "script": string,      // EN FAZLA 3 kısa satır (saniye aralığı + ne söyleneceği)
+    "caption": string,     // 1 cümlelik hazır açıklama
+    "hashtags": string[]   // 5 hashtag
+  }],
+  "viralTips": string[]    // 3 kısa ipucu
 }
-Türkçe, yaratıcı ve Türk Instagram kullanıcılarına hitap eden fikirler yaz.`,
+Türkçe, yaratıcı ve kullanılabilir olsun. KISA tut — uzun yazma.`,
     );
     return result ?? mockReelsIdeas(niche);
   }
@@ -126,7 +184,8 @@ JSON formatı:
   "plan": [{ "day": number, "contentType": string, "topic": string, "platform": string, "bestTime": string }],
   "summary": { "reels": number, "carousels": number, "stories": number, "posts": number }
 }
-Türkçe yaz. Çeşitli içerik tipleri (Eğitici, Motivasyon, Reels, Carousel, Hikaye) karıştır.`,
+Türkçe yaz. Çeşitli içerik tipleri (Eğitici, Motivasyon, Reels, Carousel, Hikaye) karıştır. topic alanları kısa olsun.`,
+      8000,
     );
     return result ?? mockContentPlan(niche, days);
   }

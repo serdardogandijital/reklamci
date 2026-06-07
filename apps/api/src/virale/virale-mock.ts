@@ -30,13 +30,30 @@ export function mockCarousel(topic: string, slides = 5) {
 export function mockReelsIdeas(niche: string) {
   return {
     niche,
-    ideas: [
-      { title: `${niche} hakkinda kimsenin bilmedigi 3 sir`, hook: 'Bunu okuyunca sasiacaksin...', format: '60sn talking head' },
-      { title: `${niche}'de yapilan en buyuk 5 hata`, hook: 'Hata 3 beni cok sasirtti!', format: 'liste formati' },
-      { title: `${niche} ile ayda nasil ekstra gelir elde edilir`, hook: 'Ben boyle basladim...', format: 'vlog tarzi' },
-      { title: `${niche} icin gunluk rutinim`, hook: "Sabah 6'da kalkiyorum cunku...", format: 'day in my life' },
-      { title: `${niche} baslangic rehberi (2025)`, hook: "Keski bunu daha once bilseydim", format: 'tutorial' },
-    ],
+    ideas: Array.from({ length: 5 }, (_, i) => {
+      const t = [
+        `${niche} hakkında kimsenin bilmediği 3 sır`,
+        `${niche}'de yapılan en büyük 5 hata`,
+        `${niche} ile ayda nasıl ekstra gelir elde edilir`,
+        `${niche} için günlük rutinim`,
+        `${niche} başlangıç rehberi (2025)`,
+      ][i];
+      const h = [
+        'Bunu okuyunca şaşıracaksın...',
+        'Hata 3 beni çok şaşırttı!',
+        'Ben böyle başladım...',
+        "Sabah 6'da kalkıyorum çünkü...",
+        'Keşke bunu daha önce bilseydim',
+      ][i];
+      return {
+        title: t,
+        hook: h,
+        format: ['60sn talking head', 'liste formatı', 'vlog tarzı', 'day in my life', 'tutorial'][i],
+        script: `0-3sn: "${h}"\n3-15sn: Konuyu net bir cümleyle aç.\n15-40sn: 3 madde halinde değer ver.\n40-55sn: Örnek/uygulama göster.\n55-60sn: "Kaydet, sonra dene" CTA.`,
+        caption: `${t} 👇\n\n${niche} ile ilgili en çok sorulanları derledim. Kaydet, sonra uygula!`,
+        hashtags: [`#${niche.replace(/\s+/g, '')}`, '#reels', '#keşfet', '#instagram', '#içerik'],
+      };
+    }),
     viralTips: [
       'Ilk 3 saniyede dikkat cek',
       'Altyazi kullan (sessize bakan %85)',

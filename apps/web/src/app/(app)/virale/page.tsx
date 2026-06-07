@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Layers,
   Film,
@@ -22,6 +22,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Copy,
+  Check,
+  Film as FilmIcon,
+  Trash2,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { api } from '@/lib/api';
@@ -192,6 +196,119 @@ function CarouselResult({ data }: { data: CarouselData }) {
   );
 }
 
+// ─── Kopyala butonu ───
+function CopyBtn({ text, label = 'Kopyala' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        } catch {
+          /* yoksay */
+        }
+      }}
+      className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium text-white/70 transition-colors hover:bg-white/20"
+    >
+      {done ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+      {done ? 'Kopyalandı' : label}
+    </button>
+  );
+}
+
+// ─── Reels fikirleri: açılır kartlar ───
+interface ReelsIdea {
+  title?: string;
+  hook?: string;
+  format?: string;
+  script?: string;
+  caption?: string;
+  hashtags?: string[];
+}
+interface ReelsData {
+  niche?: string;
+  ideas?: Array<string | ReelsIdea>;
+  viralTips?: string[];
+}
+
+function ReelsIdeasResult({ data }: { data: ReelsData }) {
+  const ideas = data.ideas ?? [];
+  const [open, setOpen] = useState<number | null>(0);
+  if (!ideas.length) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {ideas.map((raw, i) => {
+        const idea: ReelsIdea = typeof raw === 'object' ? raw : { title: String(raw) };
+        const isOpen = open === i;
+        return (
+          <div key={i} className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+            <button
+              onClick={() => setOpen(isOpen ? null : i)}
+              className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-white/[0.06]"
+            >
+              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-pink-500/20 text-xs font-bold text-pink-300">
+                {i + 1}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block truncate text-sm font-semibold text-white">{idea.title}</span>
+                {idea.hook && (
+                  <span className="block truncate text-xs text-white/55">🎬 {idea.hook}</span>
+                )}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 flex-shrink-0 text-white/40 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {isOpen && (
+              <div className="space-y-3 border-t border-white/10 px-3 pb-3 pt-3 text-sm">
+                {idea.format && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <FilmIcon className="h-3.5 w-3.5 text-pink-300" />
+                    <span className="rounded-md bg-white/10 px-2 py-0.5 text-white/70">{idea.format}</span>
+                  </div>
+                )}
+                {idea.script && (
+                  <div>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-white/60">Senaryo</span>
+                      <CopyBtn text={idea.script} />
+                    </div>
+                    <pre className="whitespace-pre-wrap rounded-lg bg-black/30 p-3 text-xs leading-relaxed text-white/80">
+                      {idea.script}
+                    </pre>
+                  </div>
+                )}
+                {idea.caption && (
+                  <div>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-white/60">Açıklama</span>
+                      <CopyBtn text={`${idea.caption}\n\n${(idea.hashtags ?? []).join(' ')}`} />
+                    </div>
+                    <p className="rounded-lg bg-white/5 p-3 text-xs leading-relaxed text-white/80">
+                      {idea.caption}
+                    </p>
+                  </div>
+                )}
+                {idea.hashtags?.length ? (
+                  <div className="flex flex-wrap gap-1">
+                    {idea.hashtags.map((h, k) => (
+                      <span key={k} className="rounded-md bg-brand-500/15 px-2 py-0.5 text-[11px] text-brand-300">
+                        {h}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 interface Tool {
   id: string;
   title: string;
@@ -274,42 +391,7 @@ const TOOLS: Tool[] = [
     placeholder: 'Nişin (örn: butik kahve dükkanı)',
     endpoint: '/virale/reels-ideas',
     buildPayload: (input) => ({ niche: input }),
-    render: (data) => {
-      const d = data as {
-        ideas?: Array<string | { title?: string; hook?: string; format?: string }>;
-      };
-      if (!d.ideas?.length) return null;
-      return (
-        <ul className="flex flex-col gap-2">
-          {d.ideas.map((idea, i) => {
-            const obj = typeof idea === 'object' ? idea : null;
-            return (
-              <li
-                key={i}
-                className="flex items-start gap-2 rounded-lg bg-white/5 p-3 text-sm text-white/85"
-              >
-                <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-pink-500/20 text-xs font-bold text-pink-300">
-                  {i + 1}
-                </span>
-                <span>
-                  {obj ? (
-                    <>
-                      <span className="font-semibold text-white">{obj.title}</span>
-                      {obj.hook && (
-                        <span className="block text-xs text-white/60">Hook: {obj.hook}</span>
-                      )}
-                      {obj.format && <span className="block text-xs text-white/50">{obj.format}</span>}
-                    </>
-                  ) : (
-                    String(idea)
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      );
-    },
+    render: (data) => <ReelsIdeasResult data={data as ReelsData} />,
   },
   {
     id: 'content-analysis',
@@ -449,6 +531,62 @@ interface ThreadItem {
   data?: unknown;
 }
 
+interface SavedContent {
+  id: string;
+  tool: string;
+  title?: string | null;
+  input?: string | null;
+  data: unknown;
+  createdAt: string;
+}
+
+// ─── Galeri öğesi: kayıtlı içerik, açılır + sil ───
+function GalleryItem({ item, onDelete }: { item: SavedContent; onDelete: () => void }) {
+  const [open, setOpen] = useState(false);
+  const t = TOOLS.find((x) => x.id === item.tool);
+  let date = '';
+  try {
+    date = new Date(item.createdAt).toLocaleString('tr-TR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+  } catch {
+    date = '';
+  }
+  return (
+    <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+      <div className="flex items-center gap-2 p-3">
+        <button
+          onClick={() => setOpen(!open)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          {t && <t.icon className={`h-5 w-5 flex-shrink-0 ${t.iconColor}`} />}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-white">
+              {item.title || t?.title || item.tool}
+            </span>
+            <span className="block text-xs text-white/40">
+              {t?.title ?? item.tool}
+              {date ? ` · ${date}` : ''}
+            </span>
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 flex-shrink-0 text-white/40 transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+        <button
+          onClick={onDelete}
+          title="Sil"
+          className="rounded-lg p-1.5 text-white/30 transition-colors hover:bg-white/10 hover:text-red-400"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+      {open && <div className="border-t border-white/10 p-3">{t?.render(item.data)}</div>}
+    </div>
+  );
+}
+
 export default function ViralePage() {
   const { activeAccountId, accounts, setAccounts, setActiveAccountId } = useAppStore();
   const account = (Array.isArray(accounts) ? accounts : []).find((a) => a.id === activeAccountId);
@@ -469,23 +607,49 @@ export default function ViralePage() {
     }
   }, [accData, activeAccountId, setAccounts, setActiveAccountId]);
 
+  const qc = useQueryClient();
   const [input, setInput] = useState('');
   const [activeTool, setActiveTool] = useState<Tool>(TOOLS[2]);
   const [thread, setThread] = useState<ThreadItem[]>([]);
-  const [gallery, setGallery] = useState<ThreadItem[]>([]);
   const [tab, setTab] = useState<'agent' | 'gallery' | 'followed'>('agent');
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // Galeri: DB'den kalıcı içerikler
+  const { data: gallery = [] } = useQuery<SavedContent[]>({
+    queryKey: ['virale-content', activeAccountId],
+    queryFn: () =>
+      api
+        .get('/virale/content', { params: { accountId: activeAccountId } })
+        .then((r) => (Array.isArray(r.data) ? r.data : (r.data?.data ?? []))),
+    enabled: !!activeAccountId,
+  });
+
+  const del = useMutation({
+    mutationFn: (id: string) => api.delete(`/virale/content/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['virale-content', activeAccountId] }),
+  });
+
   const run = useMutation({
     mutationFn: (vars: { tool: Tool; text: string }) =>
       api.post(vars.tool.endpoint, vars.tool.buildPayload(vars.text, activeAccountId)),
     onSuccess: (res, vars) => {
-      const item: ThreadItem = { role: 'ai', toolId: vars.tool.id, data: res.data };
-      setThread((p) => [...p, item]);
-      setGallery((g) => [item, ...g]);
+      setThread((p) => [...p, { role: 'ai', toolId: vars.tool.id, data: res.data }]);
+      // DB'ye kalıcı kaydet (Galeri'de görünsün)
+      if (activeAccountId) {
+        api
+          .post('/virale/content', {
+            accountId: activeAccountId,
+            tool: vars.tool.id,
+            title: vars.text || vars.tool.title,
+            input: vars.text,
+            data: res.data,
+          })
+          .then(() => qc.invalidateQueries({ queryKey: ['virale-content', activeAccountId] }))
+          .catch(() => {});
+      }
     },
     onError: (_e, vars) => {
       setThread((p) => [
@@ -694,24 +858,17 @@ export default function ViralePage() {
           {tab === 'gallery' &&
             (gallery.length === 0 ? (
               <div className="mx-auto max-w-3xl py-20 text-center text-white/40">
-                Henüz içerik üretilmedi. AI Agent sekmesinde bir araç çalıştır.
+                Henüz kayıtlı içerik yok. AI Agent sekmesinde bir araç çalıştır — çıktılar
+                otomatik buraya kaydedilir.
               </div>
             ) : (
-              <div className="mx-auto grid max-w-4xl grid-cols-1 gap-3 md:grid-cols-2">
-                {gallery.map((item, i) => {
-                  const t = TOOLS.find((x) => x.id === item.toolId);
-                  return (
-                    <div key={i} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                      {t && (
-                        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-white/50">
-                          <t.icon className={`h-4 w-4 ${t.iconColor}`} />
-                          {t.title}
-                        </div>
-                      )}
-                      {t?.render(item.data)}
-                    </div>
-                  );
-                })}
+              <div className="mx-auto max-w-3xl">
+                <p className="mb-3 text-sm text-white/50">{gallery.length} kayıtlı içerik</p>
+                <div className="flex flex-col gap-3">
+                  {gallery.map((item) => (
+                    <GalleryItem key={item.id} item={item} onDelete={() => del.mutate(item.id)} />
+                  ))}
+                </div>
               </div>
             ))}
 

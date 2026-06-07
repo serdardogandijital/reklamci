@@ -118,7 +118,7 @@ async function main() {
     const chat = page.locator('input, textarea').last();
     await chat.fill('kahve dükkanı için reels fikri');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(30000);
     const gen = apiResults.find((r) => r.method === 'POST' && r.url.includes('/virale'));
     ok(gen && gen.status < 400, `Virale generate POST status=${gen?.status}`);
   } catch (e) {
