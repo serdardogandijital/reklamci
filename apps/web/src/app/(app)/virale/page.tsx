@@ -396,6 +396,22 @@ interface ProfileOptData {
   currentScore?: number;
   improvements?: Array<{ field?: string; suggestion?: string; priority?: string }>;
   estimatedGrowth?: string;
+  profile?: {
+    username?: string;
+    fullName?: string | null;
+    followers?: number | null;
+    following?: number | null;
+    posts?: number | null;
+    bio?: string | null;
+    source?: string;
+  };
+}
+
+function fmtNum(n?: number | null): string {
+  if (n == null) return '—';
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1) + 'M';
+  if (n >= 1_000) return (n / 1_000).toFixed(n % 1_000 === 0 ? 0 : 1) + 'K';
+  return String(n);
 }
 
 function priorityColor(p?: string) {
@@ -406,9 +422,35 @@ function priorityColor(p?: string) {
 }
 
 function ProfileOptResult({ data }: { data: ProfileOptData }) {
-  if (data.currentScore == null && !data.improvements?.length) return null;
+  if (data.currentScore == null && !data.improvements?.length && !data.profile) return null;
   return (
     <div className="flex flex-col gap-4">
+      {data.profile && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+          <p className="text-sm font-semibold text-white">
+            {data.profile.fullName || `@${data.profile.username}`}
+            <span className="ml-1 text-xs font-normal text-white/40">@{data.profile.username}</span>
+          </p>
+          <div className="mt-2 flex gap-4 text-center text-xs">
+            <div>
+              <div className="text-base font-bold text-white">{fmtNum(data.profile.followers)}</div>
+              <div className="text-white/40">Takipçi</div>
+            </div>
+            <div>
+              <div className="text-base font-bold text-white">{fmtNum(data.profile.following)}</div>
+              <div className="text-white/40">Takip</div>
+            </div>
+            <div>
+              <div className="text-base font-bold text-white">{fmtNum(data.profile.posts)}</div>
+              <div className="text-white/40">Gönderi</div>
+            </div>
+          </div>
+          {data.profile.bio && <p className="mt-2 text-xs text-white/60">{data.profile.bio}</p>}
+          <p className="mt-1 text-[10px] text-white/30">
+            {data.profile.source === 'apify' ? 'Apify · tam veri' : 'Canlı scrape · gerçek metrikler'}
+          </p>
+        </div>
+      )}
       {data.currentScore != null && (
         <div className="flex items-center gap-3">
           <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-xl font-extrabold text-violet-300">
@@ -492,6 +534,104 @@ function ReelsFeedbackResult({ data }: { data: ReelsFeedbackData }) {
   );
 }
 
+// ─── Video/içerik arama sonucu (gerçek Apify postları) ───
+interface FoundPost {
+  url: string;
+  caption?: string | null;
+  likes?: number | null;
+  comments?: number | null;
+  views?: number | null;
+  author?: string | null;
+  thumbnail?: string | null;
+}
+function SearchVideosResult({ data }: { data: { posts?: FoundPost[]; count?: number } }) {
+  const posts = data.posts ?? [];
+  if (!posts.length) return <p className="text-sm text-white/50">Sonuç bulunamadı.</p>;
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {posts.map((p, i) => (
+        <a
+          key={i}
+          href={p.url}
+          target="_blank"
+          rel="noreferrer"
+          className="overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition-colors hover:bg-white/[0.06]"
+        >
+          {p.thumbnail && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.thumbnail} alt="" className="aspect-square w-full object-cover" />
+          )}
+          <div className="p-2">
+            <p className="truncate text-[11px] font-medium text-white/80">@{p.author ?? '?'}</p>
+            <p className="text-[10px] text-white/45">
+              ❤ {fmtNum(p.likes)} · 💬 {fmtNum(p.comments)}
+              {p.views != null ? ` · ▶ ${fmtNum(p.views)}` : ''}
+            </p>
+          </div>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+// ─── İçerik analizi (hesabın en iyi/zayıf postları, gerçek) ───
+interface AccountAnalysisData {
+  overallScore?: number;
+  bestContent?: { summary?: string; why?: string };
+  weakContent?: { summary?: string; why?: string };
+  patterns?: string[];
+  recommendations?: string[];
+  analyzedCount?: number;
+}
+function ContentAnalysisResult({ data }: { data: AccountAnalysisData }) {
+  if (!data.bestContent && !data.recommendations?.length && data.overallScore == null) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {data.overallScore != null && (
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-yellow-500/15 text-lg font-extrabold text-yellow-300">
+            {data.overallScore}
+          </div>
+          <p className="text-sm text-white/70">
+            {data.analyzedCount ? `${data.analyzedCount} gönderi analiz edildi` : 'İçerik puanı'}
+          </p>
+        </div>
+      )}
+      {data.bestContent && (
+        <div className="rounded-xl bg-emerald-500/10 p-3">
+          <p className="mb-1 text-xs font-bold text-emerald-300">✓ En iyi içerik</p>
+          <p className="text-sm text-white/85">{data.bestContent.summary}</p>
+          {data.bestContent.why && <p className="mt-1 text-xs text-white/55">{data.bestContent.why}</p>}
+        </div>
+      )}
+      {data.weakContent && (
+        <div className="rounded-xl bg-red-500/10 p-3">
+          <p className="mb-1 text-xs font-bold text-red-300">✕ Zayıf içerik</p>
+          <p className="text-sm text-white/85">{data.weakContent.summary}</p>
+          {data.weakContent.why && <p className="mt-1 text-xs text-white/55">{data.weakContent.why}</p>}
+        </div>
+      )}
+      {data.patterns?.length ? (
+        <div>
+          <p className="mb-1 text-xs font-bold text-sky-300">Örüntüler</p>
+          <ul className="space-y-1">{data.patterns.map((p, i) => <li key={i} className="text-sm text-white/80">• {p}</li>)}</ul>
+        </div>
+      ) : null}
+      {data.recommendations?.length ? (
+        <div>
+          <p className="mb-1 text-xs font-bold text-amber-400">Öneriler</p>
+          <ul className="space-y-1">{data.recommendations.map((r, i) => <li key={i} className="text-sm text-white/80">→ {r}</li>)}</ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Instagram URL mü? (analyze tool link/text ayrımı) */
+function isIgUrl(s: string): boolean {
+  return /instagram\.com/i.test(s.trim());
+}
+
 interface Tool {
   id: string;
   title: string;
@@ -522,14 +662,14 @@ const TOOLS: Tool[] = [
   },
   {
     id: 'analyze',
-    title: 'İçeriği Analiz Et',
-    description: 'İçeriğini yapıştır, detaylı analiz ve öneriler al',
+    title: 'Link/İçerik Analizi',
+    description: 'Instagram profil/gönderi linkini ya da metni yapıştır — gerçek veriyle analiz',
     icon: Link2,
     iconColor: 'text-sky-400',
     needsInput: true,
-    placeholder: 'İçerik metnini veya bağlantısını yapıştır',
+    placeholder: 'Instagram linki (profil/gönderi) veya içerik metni',
     endpoint: '/virale/analyze',
-    buildPayload: (input) => ({ text: input }),
+    buildPayload: (input) => (isIgUrl(input) ? { url: input } : { text: input }),
     render: (data) => <AnalyzeResult data={data as AnalyzeData} />,
   },
   {
@@ -547,14 +687,17 @@ const TOOLS: Tool[] = [
   {
     id: 'content-analysis',
     title: 'İçerik Analizi',
-    description: 'Ne işe yarıyor, ne yaramıyor ve neden — en iyi ve zayıf içerik karşılaştırması',
+    description: 'Hesabının en iyi/zayıf gönderilerini gerçek metriklerle kıyasla (Apify gerekir)',
     icon: Search,
     iconColor: 'text-yellow-400',
-    needsInput: true,
-    placeholder: 'Analiz edilecek içerik / tema',
-    endpoint: '/virale/analyze',
-    buildPayload: (input) => ({ text: input }),
-    render: (data) => <AnalyzeResult data={data as AnalyzeData} />,
+    needsInput: false,
+    placeholder: 'Kendi hesabın için boş bırak / başka hesap için @kullanıcıadı',
+    endpoint: '/virale/content-analysis',
+    buildPayload: (input, accountId) => ({
+      accountId,
+      ...(input.trim() ? { username: input.replace(/^@/, '').trim() } : {}),
+    }),
+    render: (data) => <ContentAnalysisResult data={data as AccountAnalysisData} />,
   },
   {
     id: 'content-plan',
@@ -615,7 +758,7 @@ const TOOLS: Tool[] = [
   {
     id: 'profile-optimization',
     title: 'Profil Optimizasyonu',
-    description: 'Başlık, bio, öne çıkanlar ve görsellerin denetimi + dönüşüm önerileri',
+    description: 'Kendi profilini gerçek metriklerle denetle + dönüşüm önerileri',
     icon: User,
     iconColor: 'text-violet-400',
     needsInput: false,
@@ -623,6 +766,30 @@ const TOOLS: Tool[] = [
     endpoint: '/virale/profile-optimization',
     buildPayload: (_, accountId) => ({ accountId }),
     render: (data) => <ProfileOptResult data={data as ProfileOptData} />,
+  },
+  {
+    id: 'competitor',
+    title: 'Rakip Analizi',
+    description: 'Bir rakip profilini gerçek verisiyle analiz et — taktiklerini öğren',
+    icon: Search,
+    iconColor: 'text-rose-400',
+    needsInput: true,
+    placeholder: 'Rakip kullanıcı adı (örn: @natgeo)',
+    endpoint: '/virale/profile-optimization',
+    buildPayload: (input, accountId) => ({ accountId, username: input.replace(/^@/, '').trim() }),
+    render: (data) => <ProfileOptResult data={data as ProfileOptData} />,
+  },
+  {
+    id: 'search-videos',
+    title: 'Video/İçerik Ara',
+    description: 'Nişindeki gerçek viral gönderileri konuya/hashtag göre bul (Apify gerekir)',
+    icon: Film,
+    iconColor: 'text-cyan-400',
+    needsInput: true,
+    placeholder: 'Konu/hashtag (örn: kahve tarifi)',
+    endpoint: '/virale/search-videos',
+    buildPayload: (input) => ({ query: input }),
+    render: (data) => <SearchVideosResult data={data as { posts?: FoundPost[]; count?: number }} />,
   },
   {
     id: 'reels-feedback',

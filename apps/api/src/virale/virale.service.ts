@@ -21,6 +21,13 @@ import {
   type AspectRatio,
   type ImageQuality,
 } from './image.helper';
+import {
+  fetchProfile,
+  fetchPost,
+  searchPosts,
+  fetchAccountPosts,
+  isProfileUrl,
+} from './instagram-data.helper';
 
 const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-4-6';
 
@@ -331,10 +338,36 @@ Türkçe yaz. Çeşitli içerik tipleri (Eğitici, Motivasyon, Reels, Carousel, 
   // ──────────────────────────────────────────────
 
   async analyzeContent(url?: string, text?: string) {
-    const input = text || url || '';
+    let input = text || '';
+    let meta = '';
+
+    // URL verildiyse GERÇEK içeriği çek (mock yok)
+    if (url && !text) {
+      try {
+        if (isProfileUrl(url)) {
+          const username = url.replace(/https?:\/\/(www\.)?instagram\.com\//i, '').split(/[/?]/)[0];
+          const p = await fetchProfile(username);
+          input = `Profil: @${p.username} (${p.fullName ?? ''}). Takipçi: ${p.followers ?? '?'}, Takip: ${p.following ?? '?'}, Gönderi: ${p.posts ?? '?'}. Bio: ${p.bio ?? 'çekilemedi'}.`;
+          meta = `@${p.username} profili`;
+        } else {
+          const post = await fetchPost(url);
+          input = `Caption: ${post.caption ?? ''}\nBeğeni: ${post.likes ?? '?'}, Yorum: ${post.comments ?? '?'}, İzlenme: ${post.views ?? '?'}, Hesap: @${post.author ?? '?'}`;
+          meta = `@${post.author ?? ''} gönderisi`;
+        }
+      } catch (err) {
+        throw new ServiceUnavailableException(
+          err instanceof Error ? err.message : 'Link içeriği çekilemedi.',
+        );
+      }
+    }
+
+    if (!input.trim()) {
+      throw new ServiceUnavailableException('Analiz için içerik bulunamadı.');
+    }
+
     const result = await this.askClaude(
-      `Şu Instagram içeriğini analiz et ve performans puanı ver:
-"${input.slice(0, 500)}"
+      `Şu Instagram içeriğini analiz et ve performans puanı ver${meta ? ` (${meta})` : ''}:
+"${input.slice(0, 800)}"
 JSON formatı (TÜM score alanları 0-100 ölçeğinde olmalı):
 {
   "overallScore": number (0-100),
@@ -354,12 +387,36 @@ Türkçe, yapıcı ve somut öneriler ver.`,
   // Profil optimizasyonu
   // ──────────────────────────────────────────────
 
-  async optimizeProfile(accountId: string, workspaceId: string) {
+  /**
+   * Profil optimizasyonu — GERÇEK veri.
+   * username verilirse o profili çeker (rakip analizi dahil),
+   * yoksa bağlı hesabın kendi username'ini canlı çeker.
+   */
+  async optimizeProfile(accountId: string, workspaceId: string, username?: string) {
     const account = await this.assertAccountOwnership(accountId, workspaceId);
+    const target = (username || account.username).replace(/^@/, '').trim();
 
+    let profile;
+    try {
+      profile = await fetchProfile(target);
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        err instanceof Error ? err.message : 'Profil verisi çekilemedi.',
+      );
+    }
+
+    const isCompetitor = !!username && target !== account.username;
     const result = await this.askClaude(
-      `Instagram profili için optimizasyon önerileri ver.
-Kullanıcı adı: ${account.username}, takipçi: ${account.followersCount ?? 'bilinmiyor'}, bio: "${account.bio ?? 'yok'}".
+      `Bir Instagram profilini denetle ve büyüme/dönüşüm için somut optimizasyon önerileri ver.${
+        isCompetitor ? ' Bu bir RAKİP analizi — kullanıcının bu rakipten öğrenebileceği taktikleri de vurgula.' : ''
+      }
+GERÇEK profil verisi:
+- Kullanıcı adı: @${profile.username}
+- İsim: ${profile.fullName ?? 'bilinmiyor'}
+- Takipçi: ${profile.followers ?? 'bilinmiyor'}
+- Takip: ${profile.following ?? 'bilinmiyor'}
+- Gönderi sayısı: ${profile.posts ?? 'bilinmiyor'}
+- Bio: ${profile.bio ?? '(bio çekilemedi — APIFY_TOKEN ile gelir)'}
 JSON formatı:
 {
   "username": string,
@@ -367,9 +424,71 @@ JSON formatı:
   "improvements": [{ "field": string, "suggestion": string, "priority": "yüksek"|"orta"|"düşük" }],
   "estimatedGrowth": string
 }
-Türkçe, pratik ve uygulanabilir öneriler ver.`,
+Türkçe, pratik ve uygulanabilir öneriler ver. Takipçi/takip oranı, gönderi sıklığı gibi gerçek metrikleri yorumla.`,
     );
-    return result;
+    // Gerçek metrikleri de dön (frontend gösterebilsin)
+    return { ...(result as object), profile };
+  }
+
+  // ──────────────────────────────────────────────
+  // Video/içerik arama — niş bazlı (gerçek, Apify)
+  // ──────────────────────────────────────────────
+
+  async searchVideos(query: string) {
+    let posts;
+    try {
+      posts = await searchPosts(query, 12);
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        err instanceof Error ? err.message : 'Arama yapılamadı.',
+      );
+    }
+    return { query, count: posts.length, posts };
+  }
+
+  // ──────────────────────────────────────────────
+  // İçerik analizi — hesabın en iyi/zayıf postları (gerçek, Apify)
+  // ──────────────────────────────────────────────
+
+  async analyzeAccountContent(accountId: string, workspaceId: string, username?: string) {
+    const account = await this.assertAccountOwnership(accountId, workspaceId);
+    const target = (username || account.username).replace(/^@/, '').trim();
+
+    let posts;
+    try {
+      posts = await fetchAccountPosts(target, 12);
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        err instanceof Error ? err.message : 'Hesap gönderileri çekilemedi.',
+      );
+    }
+    if (!posts.length) {
+      throw new ServiceUnavailableException('Analiz edilecek gönderi bulunamadı.');
+    }
+
+    const summary = posts
+      .map(
+        (p, i) =>
+          `${i + 1}. beğeni:${p.likes ?? '?'} yorum:${p.comments ?? '?'} izlenme:${p.views ?? '?'} | ${(p.caption ?? '').slice(0, 80)}`,
+      )
+      .join('\n');
+
+    const result = await this.askClaude(
+      `Bir Instagram hesabının son ${posts.length} gönderisinin GERÇEK metriklerini analiz et. En iyi ve en zayıf içerikleri kıyasla, neden öyle olduğunu açıkla, somut öneriler ver.
+GERÇEK veri:
+${summary}
+JSON formatı:
+{
+  "overallScore": number (0-100),
+  "bestContent": { "summary": string, "why": string },
+  "weakContent": { "summary": string, "why": string },
+  "patterns": string[],
+  "recommendations": string[]
+}
+Türkçe yaz.`,
+      6000,
+    );
+    return { ...(result as object), analyzedCount: posts.length };
   }
 
   // ──────────────────────────────────────────────

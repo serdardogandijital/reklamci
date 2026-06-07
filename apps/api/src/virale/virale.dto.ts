@@ -21,8 +21,18 @@ export class AnalyzeDto {
 
 export class ProfileOptDto {
   accountId!: string;
+  username?: string; // verilirse o profili analiz eder (rakip dahil)
 }
 
 export class ReelsFeedbackDto {
   text!: string;
+}
+
+export class SearchVideosDto {
+  query!: string;
+}
+
+export class ContentAnalysisDto {
+  accountId!: string;
+  username?: string; // verilirse o hesabın postlarını analiz eder
 }

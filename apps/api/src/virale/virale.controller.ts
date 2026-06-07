@@ -26,6 +26,8 @@ import {
   AnalyzeDto,
   ProfileOptDto,
   ReelsFeedbackDto,
+  SearchVideosDto,
+  ContentAnalysisDto,
 } from './virale.dto';
 
 @Controller('virale')
@@ -88,7 +90,24 @@ export class ViraleController {
   ) {
     if (!dto.accountId) throw new BadRequestException('accountId zorunlu.');
     if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
-    return this.viraleSvc.optimizeProfile(dto.accountId, user.workspaceId);
+    return this.viraleSvc.optimizeProfile(dto.accountId, user.workspaceId, dto.username);
+  }
+
+  /** POST /api/virale/search-videos — niş/sorguya göre gerçek video arama */
+  @Post('search-videos')
+  @HttpCode(HttpStatus.OK)
+  async searchVideos(@Body() dto: SearchVideosDto, @CurrentUser() _user: AuthUser) {
+    if (!dto.query) throw new BadRequestException('query zorunlu.');
+    return this.viraleSvc.searchVideos(dto.query);
+  }
+
+  /** POST /api/virale/content-analysis — hesabın en iyi/zayıf postları (gerçek) */
+  @Post('content-analysis')
+  @HttpCode(HttpStatus.OK)
+  async contentAnalysis(@Body() dto: ContentAnalysisDto, @CurrentUser() user: AuthUser) {
+    if (!dto.accountId) throw new BadRequestException('accountId zorunlu.');
+    if (!user.workspaceId) throw new BadRequestException('workspaceId yok.');
+    return this.viraleSvc.analyzeAccountContent(dto.accountId, user.workspaceId, dto.username);
   }
 
   /** POST /api/virale/reels-feedback — Reels geri bildirimi */
