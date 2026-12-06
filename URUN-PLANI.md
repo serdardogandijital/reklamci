@@ -9,7 +9,7 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Müşteri anahtarları şifreli saklama (`common/secret-box.ts`, AES-256-GCM)
 - [x] Meta uyum: veri silme / yetki kaldırma, webhook imzası, gönderim güvenlik kapısı
 - [ ] Ödeme (kredi paketi satışı) — sağlayıcı kararı bekliyor
-- [ ] Token yenileme (Meta 60 gün), Redis ayrımı, uzak git deposu
+- [x] Meta token yenileme + IG token sağlık kontrolü (12 saatte bir), Redis ayrımı (6382), özel GitHub deposu
 - [ ] Açılış sayfası + fiyatlandırma + kayıt akışı
 
 ## Trendyol (`trendyol/`)
@@ -31,7 +31,9 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [ ] İstatistik paneli (erişim, etkileşim, en iyi gönderiler; `instagram_manage_insights`)
 
 ## Meta Ads
-- [ ] Reklam hesabı bağlama (OAuth `ads_management`, `ads_read`)
-- [ ] Raporlama paneli (harcama, ROAS, sonuç maliyeti, kampanya kırılımı)
+- [x] Reklam hesabı bağlama (OAuth `ads_management`, `ads_read`; kullanıcı token'ı şifreli) + başlangıç ölçümü
+- [x] Raporlama paneli (harcama, sonuç, ROAS, günlük grafik, kampanya kırılımı, önceki dönem karşılaştırması)
+- [x] AI analiz (3 kredi) + kampanya durdur/başlat + kampanya bütçesi (CBO) düzenleme
 - [ ] AI reklam planı → tek tıkla kampanya/reklam seti/reklam oluşturma (taslak, onayla yayınla)
-- [ ] Düzenleme: bütçe, durdur/başlat, kreatif değişimi; haftalık otomatik rapor
+- [ ] Reklam seti bütçesi, kreatif değişimi; haftalık otomatik rapor
+- Not: başka kullanıcıların reklam hesabı için `ads_management` Advanced Access (App Review) gerekir

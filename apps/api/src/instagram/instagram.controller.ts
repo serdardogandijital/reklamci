@@ -28,6 +28,7 @@ import { CurrentUser, AuthUser } from '../auth/current-user.decorator';
 import { InstagramService } from './instagram.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DevOnlyGuard } from '../common/dev-only.guard';
+import { AdsService } from '../ads/ads.service';
 import { verifyMetaSignature } from '../meta/meta-signature';
 import { graphBase, signState, verifyState, listIgAccounts, upsertIgAccounts, setPageSubscription } from './meta-graph';
 
@@ -74,6 +75,7 @@ export class InstagramController {
   constructor(
     private readonly instagramService: InstagramService,
     private readonly prisma: PrismaService,
+    private readonly ads: AdsService,
   ) {}
 
   // ─── GET /instagram/connect ────────────────────────────────────────────────
@@ -96,7 +98,7 @@ export class InstagramController {
     const params = new URLSearchParams({
       client_id: appId,
       redirect_uri: redirectUri(),
-      scope: 'instagram_basic,instagram_manage_insights,instagram_manage_messages,instagram_manage_comments,pages_show_list,pages_read_engagement,pages_manage_metadata,business_management',
+      scope: 'instagram_basic,instagram_manage_insights,instagram_manage_messages,instagram_manage_comments,pages_show_list,pages_read_engagement,pages_manage_metadata,business_management,ads_read,ads_management',
       response_type: 'code',
       state,
     });
@@ -164,15 +166,18 @@ export class InstagramController {
       const longToken: string = longRes.data.access_token;
       const expiresIn: number = longRes.data.expires_in ?? 5183944;
 
-      const accounts = await listIgAccounts(longToken);
-      if (!accounts.length) {
-        return res.redirect(`${settings}?ig_error=no_ig_account`);
-      }
       const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
       const me = await axios
         .get<{ id?: string }>(`${graphBase()}/me`, { timeout: 15000, params: { fields: 'id', access_token: longToken } })
         .then((r) => r.data.id)
         .catch(() => undefined);
+      // Reklam modülü için kullanıcı token'ı (IG hesabı olmasa da saklanır)
+      await this.ads.saveConnection(workspaceId, longToken, tokenExpiresAt, me);
+
+      const accounts = await listIgAccounts(longToken);
+      if (!accounts.length) {
+        return res.redirect(`${settings}?ig_error=no_ig_account`);
+      }
       const result = await upsertIgAccounts(this.prisma, workspaceId, accounts, tokenExpiresAt, me);
       this.logger.log(`OAuth: ${result.imported.length} hesap bağlandı, ${result.skipped.length} atlandı`);
 

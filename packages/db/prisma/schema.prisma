@@ -53,6 +53,8 @@ model Workspace {
   competitorSnaps   CompetitorSnapshot[]
   creditLedger      CreditLedger[]
   trendyolStores    TrendyolStore[]
+  metaConnection    MetaConnection?
+  metaAdAccounts    MetaAdAccount[]
 }
 
 model WorkspaceMember {
@@ -745,4 +747,33 @@ model TrendyolChange {
   appliedAt DateTime?
 
   @@index([storeId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Meta Ads — kullanıcı bağlantısı (uzun ömürlü token) + reklam hesapları
+// ─────────────────────────────────────────────────────────────
+
+model MetaConnection {
+  id          String    @id @default(uuid())
+  workspaceId String    @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  fbUserId    String?
+  tokenEnc    String    // AES-256-GCM
+  expiresAt   DateTime?
+  status      String    @default("CONNECTED") // CONNECTED | EXPIRED
+  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+}
+
+model MetaAdAccount {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actId       String    // act_123...
+  name        String
+  currency    String    @default("TRY")
+  baseline    Json?     // bağlanmadan önceki 30 günün özeti
+  connectedAt DateTime  @default(now())
+
+  @@unique([workspaceId, actId])
 }
