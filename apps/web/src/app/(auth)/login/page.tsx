@@ -136,6 +136,10 @@ export default function LoginPage() {
             </Link>
           </p>
         </div>
+        <p className="mt-4 text-center text-xs text-slate-400">
+          <a href="/privacy" className="hover:underline">Privacy</a> · <a href="/terms" className="hover:underline">Terms</a> ·{' '}
+          <a href="/veri-silme" className="hover:underline">Veri silme</a>
+        </p>
       </div>
     </div>
   );
