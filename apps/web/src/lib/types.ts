@@ -85,6 +85,7 @@ export interface Conversation {
   };
   unreadCount: number;
   updatedAt: string;
+  lastMessageAt?: string;
 }
 
 export interface Message {

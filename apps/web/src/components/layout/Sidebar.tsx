@@ -18,6 +18,7 @@ import {
   Store,
   Megaphone,
   GraduationCap,
+  MessagesSquare,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -31,6 +32,7 @@ const navItems = [
   { href: '/urun-kabini', icon: Shirt, label: 'Ürün Kabini' },
   { href: '/ai-agent', icon: Bot, label: 'AI Agent' },
   { href: '/inbox', icon: MessageSquare, label: 'Inbox' },
+  { href: '/yorumlar', icon: MessagesSquare, label: 'Yorumlar' },
   { href: '/automations', icon: Zap, label: 'Automations' },
   { href: '/broadcasts', icon: Send, label: 'Broadcasts' },
   { href: '/growth', icon: TrendingUp, label: 'Growth' },

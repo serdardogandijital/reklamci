@@ -1,7 +1,9 @@
+import { syncInbox } from './inbox-sync';
 import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
@@ -79,6 +81,21 @@ export class InboxService {
       },
       lastMessage: c.messages[0] ?? null,
     }));
+  }
+
+  // POST /api/inbox/sync — Instagram Direct geçmişini içe aktar
+  async sync(accountId: string, workspaceId: string): Promise<{ conversations: number; messages: number }> {
+    await this.validateAccount(accountId, workspaceId);
+    const account = await this.prisma.instagramAccount.findUnique({
+      where: { id: accountId },
+      select: { id: true, igUserId: true, accessToken: true, facebookPageId: true },
+    });
+    if (!account || account.igUserId.startsWith('mock_')) throw new BadRequestException('Gerçek bir Instagram hesabı seçin.');
+    try {
+      return await syncInbox(this.prisma, account);
+    } catch (err) {
+      throw new BadRequestException((err as Error).message);
+    }
   }
 
   // GET /api/inbox/conversations/:id/messages

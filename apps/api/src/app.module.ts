@@ -18,6 +18,7 @@ import { CreditsModule } from './credits/credits.module';
 import { TrendyolModule } from './trendyol/trendyol.module';
 import { AdsModule } from './ads/ads.module';
 import { IgReportModule } from './ig-report/ig-report.module';
+import { CommentsModule } from './comments/comments.module';
 import { MetaModule } from './meta/meta.module';
 import { HealthController } from './health.controller';
 
@@ -43,6 +44,7 @@ import { HealthController } from './health.controller';
     TrendyolModule,
     AdsModule,
     IgReportModule,
+    CommentsModule,
   ],
   controllers: [HealthController],
 })

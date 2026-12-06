@@ -30,6 +30,12 @@ export class InboxController {
     return this.inboxService.listConversations(accountId, user.workspaceId!, status);
   }
 
+  // POST /api/inbox/sync?accountId=
+  @Post('sync')
+  async sync(@Query('accountId') accountId: string, @CurrentUser() user: AuthUser): Promise<any> {
+    return this.inboxService.sync(accountId, user.workspaceId!);
+  }
+
   // GET /api/inbox/conversations/:id/messages
   @Get('conversations/:id/messages')
   async getMessages(

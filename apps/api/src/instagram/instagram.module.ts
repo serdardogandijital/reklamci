@@ -17,6 +17,6 @@ import { SerdarHubController } from './serdarhub.controller';
 @Module({
   controllers: [InstagramController, SerdarHubController],
   providers: [InstagramService, IntegrationBridge, SendGuard],
-  exports: [InstagramService],
+  exports: [InstagramService, SendGuard],
 })
 export class InstagramModule {}

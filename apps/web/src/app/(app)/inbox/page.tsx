@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { MessageSquare, Send, Bot, User, ToggleLeft, ToggleRight, Search } from 'lucide-react';
+import { MessageSquare, Send, Bot, User, ToggleLeft, ToggleRight, Search, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Conversation, Message } from '@/lib/types';
 import { useAppStore } from '@/store/app';
@@ -52,7 +52,7 @@ function ConversationItem({
             @{conv.contact.username}
           </span>
           <span className="text-xs text-slate-400">
-            {new Date(conv.updatedAt).toLocaleDateString('tr-TR')}
+            {new Date(conv.lastMessageAt ?? conv.updatedAt).toLocaleDateString('tr-TR')}
           </span>
         </div>
         {conv.lastMessage && (
@@ -135,14 +135,14 @@ export default function InboxPage() {
   const { data: messages } = useQuery<Message[]>({
     queryKey: ['messages', selectedId],
     queryFn: () =>
-      api.get(`/inbox/conversations/${selectedId}/messages`).then((r) => r.data),
+      api.get(`/inbox/conversations/${selectedId}/messages`, { params: { accountId: activeAccountId } }).then((r) => r.data),
     enabled: !!selectedId,
     refetchInterval: 3000,
   });
 
   const reply = useMutation({
     mutationFn: (text: string) =>
-      api.post(`/inbox/conversations/${selectedId}/reply`, { text }),
+      api.post(`/inbox/conversations/${selectedId}/reply`, { text }, { params: { accountId: activeAccountId } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['messages', selectedId] });
       qc.invalidateQueries({ queryKey: ['conversations', activeAccountId] });
@@ -157,7 +157,13 @@ export default function InboxPage() {
     }: {
       id: string;
       aiEnabled: boolean;
-    }) => api.patch(`/inbox/conversations/${id}`, { aiEnabled }),
+    }) => api.patch(`/inbox/conversations/${id}`, { aiEnabled }, { params: { accountId: activeAccountId } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['conversations', activeAccountId] }),
+  });
+
+  const sync = useMutation({
+    mutationFn: () =>
+      api.post('/inbox/sync', {}, { params: { accountId: activeAccountId }, timeout: 120_000 }).then((r) => r.data as { conversations: number; messages: number }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['conversations', activeAccountId] }),
   });
 
@@ -166,7 +172,7 @@ export default function InboxPage() {
   }, [messages]);
 
   const filtered = conversations?.filter((c) =>
-    c.contact.username.toLowerCase().includes(search.toLowerCase()),
+    (c.contact.username ?? '').toLowerCase().includes(search.toLowerCase()),
   );
 
   const selectedConv = conversations?.find((c) => c.id === selectedId);
@@ -179,7 +185,21 @@ export default function InboxPage() {
       <div className="flex w-80 flex-shrink-0 flex-col border-r border-slate-100 bg-white">
         {/* Başlık */}
         <div className="border-b border-slate-100 p-4">
-          <h1 className="font-semibold text-slate-900">Inbox</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="flex-1 font-semibold text-slate-900">Inbox</h1>
+            <button
+              type="button"
+              onClick={() => sync.mutate()}
+              disabled={sync.isPending || !activeAccountId}
+              className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {sync.isPending ? <Spinner size="sm" /> : <RefreshCw className="h-3.5 w-3.5" />} Instagram'dan çek
+            </button>
+          </div>
+          {sync.isSuccess && (
+            <p className="mt-1 text-xs text-green-700">{sync.data.conversations} konuşma güncellendi, {sync.data.messages} yeni mesaj.</p>
+          )}
+          {sync.isError && <p role="alert" className="mt-1 text-xs text-red-700">{(sync.error as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Çekilemedi'}</p>}
           <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
             <Search className="h-4 w-4 text-slate-400" />
             <input
