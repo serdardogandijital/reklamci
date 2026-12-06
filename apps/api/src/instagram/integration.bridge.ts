@@ -60,7 +60,7 @@ export class IntegrationBridge {
     }
   }
 
-  @OnEvent('ai.reply.ready')
+  @OnEvent('ai.reply.ready', { suppressErrors: false })
   async onReplyReady(evt: ReplyReadyEvent) {
     try {
       // Çift cevap önleme: bir automation bu konuşmayı yönettiyse AI cevabını atla
@@ -92,10 +92,13 @@ export class IntegrationBridge {
       });
       if (!verdict.ok) {
         this.logger.warn(`[bridge] gönderim engellendi (${verdict.reason}) — conv=${conversationId}`);
+        if (evt.source === 'human') throw new Error(`Gönderilmedi: ${verdict.reason}`);
         return;
       }
 
-      // Konuşma varsa OUTBOUND mesajı yaz + lastMessageAt güncelle
+      // Önce gönder: Meta reddederse konuşmaya "gönderildi" gibi görünen mesaj yazılmaz
+      const sent = await this.instagram.sendMessage(evt.accountId, evt.recipientIgsid, { text: evt.text });
+
       if (conversationId) {
         const sender = SENDER_MAP[evt.source ?? 'ai'] ?? MessageSender.AI_AGENT;
         await this.prisma.message.create({
@@ -105,6 +108,7 @@ export class IntegrationBridge {
             sender,
             type: 'TEXT',
             text: evt.text,
+            igMessageId: sent.igMessageId ?? null,
           },
         });
         await this.prisma.conversation.update({
@@ -112,12 +116,11 @@ export class IntegrationBridge {
           data: { lastMessageAt: new Date() },
         });
       }
-
-      // Gerçek/mock gönderim
-      await this.instagram.sendMessage(evt.accountId, evt.recipientIgsid, { text: evt.text });
     } catch (err) {
       this.guard.reportError(evt.accountId, err);
       this.logger.error('[bridge] ai.reply.ready işlenemedi (yeniden denenmeyecek)', err as Error);
+      // İnsan operatör yanıtı: hata arayüze dönsün (inbox emitAsync ile bekler)
+      if (evt.source === 'human') throw err;
     }
   }
 

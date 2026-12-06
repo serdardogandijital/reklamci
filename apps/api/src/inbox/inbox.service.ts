@@ -1,4 +1,5 @@
 import { syncInbox } from './inbox-sync';
+import { metaErrorMessage } from '../instagram/meta-graph';
 import {
   Injectable,
   NotFoundException,
@@ -134,13 +135,18 @@ export class InboxService {
     }
 
     // Mesaj yazımı + gönderimi IntegrationBridge'de tek elden yapılır (çift kayıt önleme).
-    this.eventEmitter.emit('ai.reply.ready', {
-      accountId,
-      recipientIgsid: contact.igScopedId,
-      conversationId: conv.id,
-      text,
-      source: 'human',
-    });
+    // İnsan yanıtı: gönderimin sonucunu bekle, Meta reddederse kullanıcıya göster
+    try {
+      await this.eventEmitter.emitAsync('ai.reply.ready', {
+        accountId,
+        recipientIgsid: contact.igScopedId,
+        conversationId: conv.id,
+        text,
+        source: 'human',
+      });
+    } catch (err) {
+      throw new BadRequestException(metaErrorMessage(err));
+    }
 
     return { ok: true, conversationId: conv.id, text };
   }
