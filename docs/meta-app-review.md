@@ -37,3 +37,16 @@ On the same Ads page the user can manage their own campaigns: pause or start a c
 ## Marketing API Access Tier
 
 reklamci.ai serves many independent small businesses, each connecting their own ad accounts. With Standard access we would quickly hit the per-app ad account and rate limits as customers connect accounts and open their reports. Advanced access lets each customer load their Ads reports (insights for 7/14/30/90 days, campaign list) and make pause/budget changes reliably.
+
+## Ekran kaydı senaryosu (tek ana kayıt, izin başına kesilecek)
+
+Kayıt: Chrome eklentisinin GIF kaydı → ffmpeg ile MP4. Altyazı: `e2e/review-caption.js` (`window.__cap('...')`).
+Ön koşul: reklamci.ai'de admin hesabıyla oturum açık; @serdardoganv2'den @serdardogandijital'e yeni DM + son gönderiye "fiyat" yorumu (24 saat penceresi).
+
+1. Settings → "Hesap Bağla" → Facebook Login for Business → "Devam" (önceki seçimleri KORU; "Ayarları düzenle" ile sayfa çıkarma → diğer müşteri hesaplarının token'ı bozulur) → izinler → reklamci.ai'ye dönüş — *pages_show_list, tüm izinlerin OAuth kısmı*
+2. Settings → hesap satırında "Canlı olaylar" aç — *pages_manage_metadata*
+3. Inbox → "Instagram'dan çek" → @serdardoganv2 konuşması → yanıt yaz, gönder — *instagram_manage_messages*
+4. Yorumlar → "fiyat" yorumu → Yanıtla (herkese açık) + Özel yanıt (DM) — *instagram_manage_comments (+ messages)*
+5. Instagram Karnesi → 30 gün → "Karnemi çıkar" — *instagram_manage_insights*
+6. Reklam → hesap seç (sdd) → rapor + AI analiz — *ads_read*
+7. Reklam → ACTIVE bir kampanyada Durdur → Evet → sonra Başlat → Evet (birkaç saniye) — *ads_management*
