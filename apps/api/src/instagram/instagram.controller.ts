@@ -17,6 +17,7 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
@@ -25,6 +26,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser, AuthUser } from '../auth/current-user.decorator';
 import { InstagramService } from './instagram.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { DevOnlyGuard } from '../common/dev-only.guard';
+import { verifyMetaSignature } from '../meta/meta-signature';
 import { graphBase, signState, verifyState, listIgAccounts, upsertIgAccounts } from './meta-graph';
 
 const OAUTH_STATE_COOKIE = 'reklamci_ig_oauth_state';
@@ -165,7 +168,11 @@ export class InstagramController {
         return res.redirect(`${settings}?ig_error=no_ig_account`);
       }
       const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
-      const result = await upsertIgAccounts(this.prisma, workspaceId, accounts, tokenExpiresAt);
+      const me = await axios
+        .get<{ id?: string }>(`${graphBase()}/me`, { timeout: 15000, params: { fields: 'id', access_token: longToken } })
+        .then((r) => r.data.id)
+        .catch(() => undefined);
+      const result = await upsertIgAccounts(this.prisma, workspaceId, accounts, tokenExpiresAt, me);
       this.logger.log(`OAuth: ${result.imported.length} hesap bağlandı, ${result.skipped.length} atlandı`);
 
       return res.redirect(`${settings}?${result.imported.length ? 'ig_connected=1' : 'ig_error=account_in_use'}`);
@@ -178,7 +185,7 @@ export class InstagramController {
   // ─── POST /instagram/dev/connect ──────────────────────────────────────────
   // Mock mod: workspace'e sahte InstagramAccount oluşturur.
   @Post('dev/connect')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(DevOnlyGuard, JwtAuthGuard)
   @HttpCode(HttpStatus.CREATED)
   async devConnect(@CurrentUser() user: AuthUser) {
     if (!user.workspaceId) {
@@ -266,15 +273,15 @@ export class InstagramController {
     @Query('hub.challenge') challenge: string,
     @Res() res: Response,
   ) {
-    const expectedToken = process.env.META_WEBHOOK_VERIFY_TOKEN ?? 'reklamci_webhook_secret';
+    const expectedToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
 
-    if (mode === 'subscribe' && verifyToken === expectedToken) {
+    if (expectedToken && mode === 'subscribe' && verifyToken === expectedToken) {
       this.logger.log('Meta webhook doğrulandı');
       // Düz metin olarak challenge döndür
       return res.status(HttpStatus.OK).send(challenge);
     }
 
-    this.logger.warn(`Webhook doğrulama başarısız: mode=${mode} token=${verifyToken}`);
+    this.logger.warn(`Webhook doğrulama başarısız: mode=${mode}`);
     return res.status(HttpStatus.FORBIDDEN).send('Doğrulama başarısız');
   }
 
@@ -282,7 +289,7 @@ export class InstagramController {
   // Meta'dan gelen gerçek event'leri işle.
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
-  async handleWebhookEvent(@Body() body: {
+  async handleWebhookEvent(@Req() req: Request, @Body() body: {
     object?: string;
     entry?: Array<{
       id: string;
@@ -305,6 +312,11 @@ export class InstagramController {
     }>;
   }) {
     try {
+      // İmza: gerçek modda (META_APP_SECRET var) X-Hub-Signature-256 zorunlu
+      if (!verifyMetaSignature(req)) {
+        this.logger.warn('Webhook imzası geçersiz — olay reddedildi');
+        throw new ForbiddenException('Geçersiz imza');
+      }
       if (body.object !== 'instagram') {
         return { ok: true };
       }
@@ -353,6 +365,7 @@ export class InstagramController {
 
       return { ok: true };
     } catch (err: unknown) {
+      if (err instanceof ForbiddenException) throw err;
       this.logger.error('Webhook event işleme hatası', err);
       // Meta 200 bekler, hata fırlatma
       return { ok: true };
@@ -362,6 +375,7 @@ export class InstagramController {
   // ─── POST /instagram/dev/simulate-dm ──────────────────────────────────────
   // Webhook'tan gelmiş gibi DM event simüle eder (mock + test amaçlı).
   @Post('dev/simulate-dm')
+  @UseGuards(DevOnlyGuard)
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async simulateDm(
@@ -397,6 +411,7 @@ export class InstagramController {
   // ─── POST /instagram/dev/simulate-comment ─────────────────────────────────
   // Webhook'tan gelmiş gibi yorum event simüle eder.
   @Post('dev/simulate-comment')
+  @UseGuards(DevOnlyGuard)
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async simulateComment(

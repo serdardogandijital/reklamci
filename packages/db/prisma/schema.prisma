@@ -103,6 +103,7 @@ model InstagramAccount {
   accessToken     String
   tokenExpiresAt  DateTime?
   facebookPageId  String?
+  fbUserId        String?   // OAuth'u yapan Facebook kullanıcısı (app-scoped) — veri silme için
 
   status          AccountStatus @default(CONNECTED)
   connectedAt     DateTime @default(now())
@@ -620,4 +621,18 @@ model CompetitorSnapshot {
   createdAt   DateTime  @default(now())
 
   @@index([workspaceId, username, createdAt])
+}
+
+// Meta veri silme / yetki kaldırma talepleri (Data Deletion Callback)
+model DataDeletionRequest {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  fbUserId    String
+  kind        String   @default("DELETION") // DELETION | DEAUTHORIZE
+  status      String   @default("PENDING")  // PENDING | COMPLETED
+  deleted     Int      @default(0)
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  @@index([fbUserId])
 }

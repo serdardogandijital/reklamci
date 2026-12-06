@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { InstagramService } from './instagram.service';
 import { InstagramController } from './instagram.controller';
 import { IntegrationBridge } from './integration.bridge';
+import { SendGuard } from './send-guard.service';
 import { SerdarHubController } from './serdarhub.controller';
 
 /**
@@ -15,7 +16,7 @@ import { SerdarHubController } from './serdarhub.controller';
  */
 @Module({
   controllers: [InstagramController, SerdarHubController],
-  providers: [InstagramService, IntegrationBridge],
+  providers: [InstagramService, IntegrationBridge, SendGuard],
   exports: [InstagramService],
 })
 export class InstagramModule {}

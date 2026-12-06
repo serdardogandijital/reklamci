@@ -129,6 +129,7 @@ export async function upsertIgAccounts(
   workspaceId: string,
   accounts: AvailableIgAccount[],
   tokenExpiresAt: Date | null,
+  fbUserId?: string,
 ): Promise<{ imported: string[]; skipped: string[] }> {
   const imported: string[] = [];
   const skipped: string[] = [];
@@ -143,6 +144,7 @@ export async function upsertIgAccounts(
       accessToken: a.pageToken,
       tokenExpiresAt,
       facebookPageId: a.pageId,
+      ...(fbUserId ? { fbUserId } : {}),
       status: 'CONNECTED' as const,
     };
     const created = await prisma.instagramAccount.createMany({ data: [{ ...where, ...data }], skipDuplicates: true });

@@ -16,6 +16,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { MessageSender } from '@reklamci/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { InstagramService } from './instagram.service';
+import { SendGuard } from './send-guard.service';
 
 interface ReplyReadyEvent {
   accountId: string;
@@ -49,6 +50,7 @@ export class IntegrationBridge {
   constructor(
     private readonly prisma: PrismaService,
     private readonly instagram: InstagramService,
+    private readonly guard: SendGuard,
   ) {}
 
   @OnEvent('automation.handled')
@@ -82,6 +84,17 @@ export class IntegrationBridge {
         conversationId = conv?.id;
       }
 
+      const verdict = await this.guard.allowDm({
+        accountId: evt.accountId,
+        conversationId,
+        text: evt.text,
+        source: evt.source ?? 'ai',
+      });
+      if (!verdict.ok) {
+        this.logger.warn(`[bridge] gönderim engellendi (${verdict.reason}) — conv=${conversationId}`);
+        return;
+      }
+
       // Konuşma varsa OUTBOUND mesajı yaz + lastMessageAt güncelle
       if (conversationId) {
         const sender = SENDER_MAP[evt.source ?? 'ai'] ?? MessageSender.AI_AGENT;
@@ -103,23 +116,25 @@ export class IntegrationBridge {
       // Gerçek/mock gönderim
       await this.instagram.sendMessage(evt.accountId, evt.recipientIgsid, { text: evt.text });
     } catch (err) {
-      this.logger.error('[bridge] ai.reply.ready işlenemedi', err as Error);
+      this.guard.reportError(evt.accountId, err);
+      this.logger.error('[bridge] ai.reply.ready işlenemedi (yeniden denenmeyecek)', err as Error);
     }
   }
 
   @OnEvent('automation.comment.reply')
   async onCommentReply(evt: CommentReplyEvent) {
     try {
-      if (evt.publicText) {
+      if (evt.publicText && this.guard.allowCommentReply(evt.accountId, evt.commentId, 'public').ok) {
         await this.instagram.replyToComment(evt.accountId, evt.commentId, evt.publicText);
       }
-      if (evt.privateText) {
+      if (evt.privateText && this.guard.allowCommentReply(evt.accountId, evt.commentId, 'private').ok) {
         await this.instagram.sendPrivateReplyToComment(evt.accountId, evt.commentId, {
           text: evt.privateText,
         });
       }
     } catch (err) {
-      this.logger.error('[bridge] automation.comment.reply işlenemedi', err as Error);
+      this.guard.reportError(evt.accountId, err);
+      this.logger.error('[bridge] automation.comment.reply işlenemedi (yeniden denenmeyecek)', err as Error);
     }
   }
 }
