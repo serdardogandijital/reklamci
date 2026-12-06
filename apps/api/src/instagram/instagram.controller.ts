@@ -33,6 +33,9 @@ import { verifyMetaSignature } from '../meta/meta-signature';
 import { graphBase, signState, verifyState, listIgAccounts, upsertIgAccounts, setPageSubscription } from './meta-graph';
 
 const OAUTH_STATE_COOKIE = 'reklamci_ig_oauth_state';
+/** Herkese açık demo hesabı — gerçek hesap/reklam bağlantısı alamaz (başkaları içini görür). */
+const DEMO_EMAIL = (process.env.DEMO_EMAIL || 'demo@reklamci.ai').toLowerCase();
+const isDemoEmail = (email?: string) => (email ?? '').toLowerCase() === DEMO_EMAIL;
 const OAUTH_CALLBACK_PATH = '/api/instagram/callback';
 const OAUTH_STATE_TTL = 30 * 60 * 1000;
 
@@ -93,6 +96,7 @@ export class InstagramController {
     }
 
     if (!user.workspaceId) throw new BadRequestException('Çalışma alanı bulunamadı.');
+    if (isDemoEmail(user.email)) throw new BadRequestException('Demo hesabına gerçek Instagram hesabı bağlanamaz. Kendi hesabınla giriş yap.');
     const state = signState(user.workspaceId);
     res.cookie(OAUTH_STATE_COOKIE, state, { ...stateCookieOptions(), maxAge: OAUTH_STATE_TTL });
     const params = new URLSearchParams({
@@ -121,6 +125,11 @@ export class InstagramController {
     const cookie = req.headers.cookie?.split(';').some((part) => part.trim() === `${OAUTH_STATE_COOKIE}=${state}`);
     const workspaceId = cookie && verifyState(state);
     if (!workspaceId) return res.redirect(`${settings}?ig_error=bad_state`);
+    const demoMember = await this.prisma.workspaceMember.findFirst({
+      where: { workspaceId, user: { email: DEMO_EMAIL } },
+      select: { userId: true },
+    });
+    if (demoMember) return res.redirect(`${settings}?ig_error=demo`);
     res.clearCookie(OAUTH_STATE_COOKIE, stateCookieOptions());
 
     if (error) {

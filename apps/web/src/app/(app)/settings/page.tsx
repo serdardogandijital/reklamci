@@ -99,6 +99,8 @@ function AccountsSection({ connected, error }: { connected: boolean; error: stri
 
   const callbackError = error === 'no_ig_account'
     ? 'Facebook sayfanıza bağlı bir profesyonel Instagram hesabı bulunamadı.'
+    : error === 'demo'
+      ? 'Demo hesabına gerçek Instagram hesabı bağlanamaz. Kendi hesabınla giriş yap.'
     : error === 'account_in_use'
       ? 'Bu Instagram hesabı başka bir çalışma alanına bağlı.'
       : 'Instagram bağlantısı tamamlanamadı. Hesap Bağla ile tekrar deneyin.';
