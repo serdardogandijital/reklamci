@@ -17,6 +17,7 @@ import {
   Shirt,
   Store,
   Megaphone,
+  GraduationCap,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -24,6 +25,7 @@ const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/virale', icon: Eye, label: 'Virale' },
   { href: '/kesif', icon: Radar, label: 'Keşif' },
+  { href: '/karne', icon: GraduationCap, label: 'Instagram Karnesi' },
   { href: '/reklam', icon: Megaphone, label: 'Reklam' },
   { href: '/trendyol', icon: Store, label: 'Trendyol' },
   { href: '/urun-kabini', icon: Shirt, label: 'Ürün Kabini' },

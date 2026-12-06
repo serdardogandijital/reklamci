@@ -37,3 +37,12 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [ ] AI reklam planı → tek tıkla kampanya/reklam seti/reklam oluşturma (taslak, onayla yayınla)
 - [ ] Reklam seti bütçesi, kreatif değişimi; haftalık otomatik rapor
 - Not: başka kullanıcıların reklam hesabı için `ads_management` Advanced Access (App Review) gerekir
+
+
+## Instagram Karnesi (6 Ara 2026)
+- [x] `/karne`: hesap istatistikleri (erişim, profil ziyareti, etkileşim, kaydetme, paylaşım, bağlantı tıklaması; önceki döneme göre), günlük erişim + yeni takipçi grafiği, son 24 gönderinin erişim/izlenme/kaydetme/paylaşım tablosu, format ortalamaları
+- [x] AI karne (3 kredi): 0-100 puan, iyi gidenler, hatalar + çözüm, 8 içerik fikri (Reels kancalı), haftalık plan
+
+## Meta App Review (6 Ara 2026 başvuru taslağı)
+- [x] 8 izin taslakta + İngilizce açıklamalar (docs/meta-app-review.md)
+- [ ] Her izin için uçtan uca ekran kaydı (Meta girişi + izin verme + özellik), veri işleme formu, inceleyici talimatları + test hesabı, gönder

@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+import { readFileSync } from 'fs';
+const S = process.argv[2];
+const token = readFileSync(S + '/tok.txt', 'utf8').trim();
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } });
+await page.goto('http://localhost:3100/login');
+await page.evaluate((t) => localStorage.setItem('reklamci_token', t), token);
+await page.goto('http://localhost:3100/karne');
+await page.waitForSelector('text=Son gönderiler', { timeout: 90000 });
+await page.click('button:has-text("Karnemi")');
+await page.waitForSelector('text=Sana özel içerik fikirleri', { timeout: 240000 });
+const panel = page.locator('text=Profil karnesi ve içerik fikirleri').locator('xpath=ancestor::div[contains(@class,"rounded")][1]');
+await panel.screenshot({ path: S + '/karne-ai.png' });
+await browser.close();
+console.log('ok');
