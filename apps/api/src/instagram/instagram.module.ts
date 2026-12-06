@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { InstagramService } from './instagram.service';
 import { InstagramController } from './instagram.controller';
 import { IntegrationBridge } from './integration.bridge';
+import { SerdarHubController } from './serdarhub.controller';
 
 /**
  * InstagramModule — Meta Graph API entegrasyonu.
@@ -13,7 +14,7 @@ import { IntegrationBridge } from './integration.bridge';
  * `imports: [InstagramModule]` ile bu servisi tüketebilir.
  */
 @Module({
-  controllers: [InstagramController],
+  controllers: [InstagramController, SerdarHubController],
   providers: [InstagramService, IntegrationBridge],
   exports: [InstagramService],
 })

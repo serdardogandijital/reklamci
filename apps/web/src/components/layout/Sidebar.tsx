@@ -13,12 +13,14 @@ import {
   Send,
   BarChart2,
   Settings,
+  Radar,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/virale', icon: Eye, label: 'Virale' },
+  { href: '/kesif', icon: Radar, label: 'Keşif' },
   { href: '/ai-agent', icon: Bot, label: 'AI Agent' },
   { href: '/inbox', icon: MessageSquare, label: 'Inbox' },
   { href: '/automations', icon: Zap, label: 'Automations' },

@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Plus, Instagram } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, connectInstagramAccount } from '@/lib/api';
 import type { InstagramAccount } from '@/lib/types';
 import { useAppStore } from '@/store/app';
 import { cn } from '@/lib/cn';
@@ -31,7 +31,7 @@ export function AccountSelector() {
   }, [data, activeAccountId, setAccounts, setActiveAccountId]);
 
   const connect = useMutation({
-    mutationFn: () => api.post('/instagram/dev/connect'),
+    mutationFn: connectInstagramAccount,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['instagram-accounts'] }),
   });
 
@@ -72,6 +72,9 @@ export function AccountSelector() {
         <Plus className="h-3.5 w-3.5" />
         Hesap Bağla
       </button>
+      {connect.error && (
+        <p role="alert" className="max-w-56 text-xs text-red-700">{connect.error.message}</p>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { InboxModule } from './inbox/inbox.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { GrowthModule } from './growth/growth.module';
 import { ViraleModule } from './virale/virale.module';
+import { ProspectModule } from './prospect/prospect.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -31,6 +32,7 @@ import { HealthController } from './health.controller';
     AnalyticsModule,
     GrowthModule,
     ViraleModule,
+    ProspectModule,
   ],
   controllers: [HealthController],
 })

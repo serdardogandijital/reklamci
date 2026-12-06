@@ -16,12 +16,33 @@ import {
   Logger,
   HttpCode,
   HttpStatus,
+  BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import axios from 'axios';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser, AuthUser } from '../auth/current-user.decorator';
 import { InstagramService } from './instagram.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { graphBase, signState, verifyState, listIgAccounts, upsertIgAccounts } from './meta-graph';
+
+const OAUTH_STATE_COOKIE = 'reklamci_ig_oauth_state';
+const OAUTH_CALLBACK_PATH = '/api/instagram/callback';
+const OAUTH_STATE_TTL = 30 * 60 * 1000;
+
+function redirectUri() {
+  return process.env.META_REDIRECT_URI ?? `http://localhost:4100${OAUTH_CALLBACK_PATH}`;
+}
+
+function stateCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: new URL(redirectUri()).protocol === 'https:',
+    sameSite: 'lax' as const,
+    path: OAUTH_CALLBACK_PATH,
+  };
+}
 
 // ─── DTO'lar (basit inline) ──────────────────────────────────────────────────
 
@@ -55,28 +76,28 @@ export class InstagramController {
   // Mock modda POST /dev/connect URL'ini döner; gerçek modda Meta OAuth URL.
   @Get('connect')
   @UseGuards(JwtAuthGuard)
-  getConnectUrl(@Req() req: Request) {
-    if (!process.env.META_APP_ID) {
-      // Mock mod: frontend'e dev/connect endpoint'ini göster
-      const host = `${req.protocol}://${req.get('host')}`;
-      return {
-        mock: true,
-        message: 'MOCK mod aktif. POST /api/instagram/dev/connect ile test hesabı oluşturun.',
-        devConnectUrl: `${host}/api/instagram/dev/connect`,
-      };
+  getConnectUrl(@CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'no-store');
+    const appId = process.env.META_APP_ID;
+    if (!appId || !process.env.META_APP_SECRET) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new ServiceUnavailableException('Instagram bağlantısı için Meta uygulaması yapılandırılmamış.');
+      }
+      return { mock: true };
     }
 
-    // Gerçek mod: Meta OAuth 2.0 URL oluştur
-    const appId = process.env.META_APP_ID;
-    const redirectUri = encodeURIComponent(
-      process.env.META_REDIRECT_URI ?? 'http://localhost:4100/api/instagram/callback',
-    );
-    const scope = encodeURIComponent(
-      'instagram_basic,instagram_manage_insights,instagram_manage_messages,instagram_manage_comments,pages_show_list,pages_read_engagement,business_management',
-    );
-    const oauthUrl = `https://www.facebook.com/dialog/oauth?client_id=${appId}&redirect_uri=${redirectUri}&scope=${scope}&response_type=code`;
+    if (!user.workspaceId) throw new BadRequestException('Çalışma alanı bulunamadı.');
+    const state = signState(user.workspaceId);
+    res.cookie(OAUTH_STATE_COOKIE, state, { ...stateCookieOptions(), maxAge: OAUTH_STATE_TTL });
+    const params = new URLSearchParams({
+      client_id: appId,
+      redirect_uri: redirectUri(),
+      scope: 'instagram_basic,instagram_manage_insights,instagram_manage_messages,instagram_manage_comments,pages_show_list,pages_read_engagement,pages_manage_metadata,business_management',
+      response_type: 'code',
+      state,
+    });
 
-    return { mock: false, oauthUrl };
+    return { mock: false, oauthUrl: `https://www.facebook.com/dialog/oauth?${params}` };
   }
 
   // ─── GET /instagram/callback ───────────────────────────────────────────────
@@ -85,51 +106,53 @@ export class InstagramController {
   async handleCallback(
     @Query('code') code: string,
     @Query('error') error: string,
+    @Query('state') state: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
+    const settings = `${process.env.WEB_URL ?? 'http://localhost:3100'}/settings`;
+    res.setHeader('Cache-Control', 'no-store');
+    const cookie = req.headers.cookie?.split(';').some((part) => part.trim() === `${OAUTH_STATE_COOKIE}=${state}`);
+    const workspaceId = cookie && verifyState(state);
+    if (!workspaceId) return res.redirect(`${settings}?ig_error=bad_state`);
+    res.clearCookie(OAUTH_STATE_COOKIE, stateCookieOptions());
+
     if (error) {
-      this.logger.warn(`Meta OAuth hatası: ${error}`);
-      return res.redirect(`${process.env.WEB_URL ?? 'http://localhost:3100'}/settings?ig_error=1`);
+      return res.redirect(`${settings}?ig_error=access_denied`);
     }
-
     if (!code) {
-      return res.redirect(`${process.env.WEB_URL ?? 'http://localhost:3100'}/settings?ig_error=missing_code`);
+      return res.redirect(`${settings}?ig_error=missing_code`);
     }
-
-    if (!process.env.META_APP_ID) {
-      // Mock modda callback kullanılmaz
-      return res.redirect(`${process.env.WEB_URL ?? 'http://localhost:3100'}/settings?ig_error=mock_mode`);
+    const appId = process.env.META_APP_ID;
+    const appSecret = process.env.META_APP_SECRET;
+    if (!appId || !appSecret) {
+      return res.redirect(`${settings}?ig_error=callback_failed`);
     }
 
     try {
-      const appId = process.env.META_APP_ID;
-      const appSecret = process.env.META_APP_SECRET ?? '';
-      const redirectUri = process.env.META_REDIRECT_URI ?? 'http://localhost:4100/api/instagram/callback';
-
-      // Short-lived token al
-      const tokenRes = await (await import('axios')).default.get(
-        'https://graph.facebook.com/v19.0/oauth/access_token',
+      const tokenEndpoint = `${graphBase()}/oauth/access_token`;
+      const tokenRes = await axios.get<{ access_token: string }>(
+        tokenEndpoint,
         {
+          timeout: 15000,
           params: {
             client_id: appId,
             client_secret: appSecret,
-            redirect_uri: redirectUri,
+            redirect_uri: redirectUri(),
             code,
           },
         },
       );
 
-      const shortLivedToken: string = tokenRes.data.access_token;
-
-      // Long-lived token al
-      const longRes = await (await import('axios')).default.get(
-        'https://graph.facebook.com/v19.0/oauth/access_token',
+      const longRes = await axios.get<{ access_token: string; expires_in?: number }>(
+        tokenEndpoint,
         {
+          timeout: 15000,
           params: {
             grant_type: 'fb_exchange_token',
             client_id: appId,
             client_secret: appSecret,
-            fb_exchange_token: shortLivedToken,
+            fb_exchange_token: tokenRes.data.access_token,
           },
         },
       );
@@ -137,82 +160,18 @@ export class InstagramController {
       const longToken: string = longRes.data.access_token;
       const expiresIn: number = longRes.data.expires_in ?? 5183944;
 
-      // IG Business hesabını bul
-      const meRes = await (await import('axios')).default.get(
-        'https://graph.facebook.com/v19.0/me/accounts',
-        { params: { access_token: longToken } },
-      );
-
-      const pages: Array<{ id: string; access_token: string }> = meRes.data.data ?? [];
-      if (!pages.length) {
-        return res.redirect(`${process.env.WEB_URL ?? 'http://localhost:3100'}/settings?ig_error=no_page`);
+      const accounts = await listIgAccounts(longToken);
+      if (!accounts.length) {
+        return res.redirect(`${settings}?ig_error=no_ig_account`);
       }
-
-      // İlk page'e bağlı IG hesabını al
-      const page = pages[0];
-      const igRes = await (await import('axios')).default.get(
-        `https://graph.facebook.com/v19.0/${page.id}/instagram_accounts`,
-        {
-          params: {
-            fields: 'id,username,name,biography,followers_count,profile_picture_url',
-            access_token: page.access_token,
-          },
-        },
-      );
-
-      const igAccounts: Array<{
-        id: string;
-        username: string;
-        name?: string;
-        biography?: string;
-        followers_count?: number;
-        profile_picture_url?: string;
-      }> = igRes.data.data ?? [];
-
-      if (!igAccounts.length) {
-        return res.redirect(`${process.env.WEB_URL ?? 'http://localhost:3100'}/settings?ig_error=no_ig_account`);
-      }
-
-      const ig = igAccounts[0];
       const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
+      const result = await upsertIgAccounts(this.prisma, workspaceId, accounts, tokenExpiresAt);
+      this.logger.log(`OAuth: ${result.imported.length} hesap bağlandı, ${result.skipped.length} atlandı`);
 
-      // Workspace bilgisi state param üzerinden gelmediği için
-      // callback sonrası kullanıcıdan alınacak (veya session middleware ile çözülür).
-      // Şimdilik ilk workspace'e kaydediyoruz — production'da state param kullanılmalı.
-      // Bu satır intentionally simplified.
-      this.logger.warn('Callback: workspaceId state param ile gelmiyor, üretim ortamında düzeltilmeli');
-
-      await this.prisma.instagramAccount.upsert({
-        where: { igUserId: ig.id },
-        update: {
-          username: ig.username,
-          name: ig.name,
-          bio: ig.biography,
-          followersCount: ig.followers_count,
-          profilePicUrl: ig.profile_picture_url,
-          accessToken: page.access_token,
-          tokenExpiresAt,
-          facebookPageId: page.id,
-          status: 'CONNECTED',
-        },
-        create: {
-          workspaceId: 'PLACEHOLDER', // orchestrator state param ekleyene kadar
-          igUserId: ig.id,
-          username: ig.username,
-          name: ig.name,
-          bio: ig.biography,
-          followersCount: ig.followers_count,
-          profilePicUrl: ig.profile_picture_url,
-          accessToken: page.access_token,
-          tokenExpiresAt,
-          facebookPageId: page.id,
-        },
-      });
-
-      return res.redirect(`${process.env.WEB_URL ?? 'http://localhost:3100'}/settings?ig_connected=1`);
-    } catch (err: unknown) {
-      this.logger.error('OAuth callback hatası', err);
-      return res.redirect(`${process.env.WEB_URL ?? 'http://localhost:3100'}/settings?ig_error=callback_failed`);
+      return res.redirect(`${settings}?${result.imported.length ? 'ig_connected=1' : 'ig_error=account_in_use'}`);
+    } catch {
+      this.logger.error('Meta OAuth callback tamamlanamadı.');
+      return res.redirect(`${settings}?ig_error=callback_failed`);
     }
   }
 

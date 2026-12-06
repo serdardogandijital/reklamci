@@ -2,9 +2,10 @@
   "name": "@reklamci/db",
   "version": "0.1.0",
   "private": true,
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
   "types": "./src/index.ts",
   "scripts": {
+    "build": "tsc src/index.ts --outDir dist --module commonjs --target es2022 --moduleResolution node --esModuleInterop --declaration --skipLibCheck",
     "generate": "prisma generate",
     "migrate": "prisma migrate dev",
     "push": "prisma db push",

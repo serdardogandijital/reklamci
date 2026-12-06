@@ -4,15 +4,15 @@ import { useEffect, type ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { AppHeader } from '@/components/layout/AppHeader';
+import { loginPath, SESSION_TOKEN_KEY } from '@/lib/session';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    const token = localStorage.getItem('reklamci_token');
-    if (!token) {
-      router.replace('/login');
+    if (!localStorage.getItem(SESSION_TOKEN_KEY)) {
+      router.replace(loginPath(window.location));
     }
   }, [router]);
 

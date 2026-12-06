@@ -31,7 +31,7 @@ export class InstagramService {
   }
 
   private get graphVersion(): string {
-    return process.env.META_GRAPH_VERSION ?? 'v19.0';
+    return process.env.META_GRAPH_VERSION ?? 'v21.0';
   }
 
   private get graphBaseUrl(): string {

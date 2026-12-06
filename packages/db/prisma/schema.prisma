@@ -49,6 +49,8 @@ model Workspace {
   instagramAccounts InstagramAccount[]
   apiKeys           ApiKey[]
   subscription      Subscription?
+  prospects         Prospect[]
+  competitorSnaps   CompetitorSnapshot[]
 }
 
 model WorkspaceMember {
@@ -563,4 +565,59 @@ enum SubscriptionStatus {
   TRIALING
   PAST_DUE
   CANCELED
+}
+
+// ─── Keşif: işletme/lead bulucu + rakip istihbaratı ─────────────────────────
+// Yalnız herkese açık İŞLETME/creator hesapları (resmi Graph business_discovery).
+// Kişisel takipçi verisi tutulmaz.
+
+enum ProspectStatus {
+  NEW
+  CONTACTED
+  TALKING
+  WON
+  LOST
+}
+
+model Prospect {
+  id             String         @id @default(uuid())
+  workspaceId    String
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  username       String
+  name           String?
+  bio            String?
+  website        String?
+  followers      Int?
+  following      Int?
+  mediaCount     Int?
+  engagementRate Float?
+  postsPerWeek   Float?
+  lastPostAt     DateTime?
+  publicEmail    String?
+  publicPhone    String?
+  source         String         @default("manual") // manual | hashtag | mention
+  sourceDetail   String?
+  listName       String         @default("Genel")
+  status         ProspectStatus @default(NEW)
+  notes          String?
+  metrics        Json?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([workspaceId, username])
+  @@index([workspaceId, listName])
+}
+
+model CompetitorSnapshot {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  username    String
+  followers   Int?
+  mediaCount  Int?
+  metrics     Json
+  analysis    String?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, username, createdAt])
 }

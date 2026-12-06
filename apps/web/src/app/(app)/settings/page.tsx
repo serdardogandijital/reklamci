@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Settings,
@@ -12,7 +13,7 @@ import {
   CheckCheck,
   RefreshCw,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, connectInstagramAccount } from '@/lib/api';
 import type { Workspace, InstagramAccount } from '@/lib/types';
 import { useAppStore } from '@/store/app';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +21,7 @@ import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { PageLoader } from '@/components/ui/Spinner';
+import { SerdarHubImport } from '@/components/settings/SerdarHubImport';
 
 type SettingsTab =
   | 'general'
@@ -79,16 +81,24 @@ function GeneralSection() {
   );
 }
 
-function AccountsSection() {
+function AccountsSection({ connected, error }: { connected: boolean; error: string | null }) {
   const qc = useQueryClient();
   const { accounts } = useAppStore();
 
   const connect = useMutation({
-    mutationFn: () => api.post('/instagram/dev/connect'),
+    mutationFn: connectInstagramAccount,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['instagram-accounts'] }),
   });
 
+  const callbackError = error === 'no_ig_account'
+    ? 'Facebook sayfanıza bağlı bir profesyonel Instagram hesabı bulunamadı.'
+    : error === 'account_in_use'
+      ? 'Bu Instagram hesabı başka bir çalışma alanına bağlı.'
+      : 'Instagram bağlantısı tamamlanamadı. Hesap Bağla ile tekrar deneyin.';
+
   return (
+    <div className="flex flex-col gap-4">
+    <SerdarHubImport />
     <Card>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-semibold text-slate-900">Bağlı Instagram Hesapları</h2>
@@ -103,6 +113,10 @@ function AccountsSection() {
         </Button>
       </div>
 
+      {connected && <p role="status" className="mb-3 text-sm text-green-700">Instagram hesabı bağlandı.</p>}
+      {(connect.error || error) && (
+        <p role="alert" className="mb-3 text-sm text-red-700">{connect.error?.message ?? callbackError}</p>
+      )}
       {accounts.length === 0 ? (
         <p className="text-sm text-slate-500">Henüz bağlı hesap yok.</p>
       ) : (
@@ -125,6 +139,7 @@ function AccountsSection() {
         </div>
       )}
     </Card>
+    </div>
   );
 }
 
@@ -217,8 +232,14 @@ function IntegrationsSection() {
 }
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
-  const { activeAccountId } = useAppStore();
+  return <Suspense fallback={<PageLoader />}><SettingsContent /></Suspense>;
+}
+
+function SettingsContent() {
+  const params = useSearchParams();
+  const igConnected = params.get('ig_connected') === '1';
+  const igError = params.get('ig_error');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(igConnected || igError ? 'accounts' : 'general');
 
   const { isLoading } = useQuery<Workspace>({
     queryKey: ['workspace'],
@@ -258,7 +279,7 @@ export default function SettingsPage() {
         {/* Sağ içerik */}
         <div className="flex-1 min-w-0">
           {activeTab === 'general' && <GeneralSection />}
-          {activeTab === 'accounts' && <AccountsSection />}
+          {activeTab === 'accounts' && <AccountsSection connected={igConnected} error={igError} />}
           {activeTab === 'team' && <TeamSection />}
           {activeTab === 'api-keys' && <ApiKeysSection />}
           {activeTab === 'integrations' && <IntegrationsSection />}
