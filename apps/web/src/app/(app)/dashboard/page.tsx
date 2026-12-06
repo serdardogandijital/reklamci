@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Users, Zap, MessageSquare, TrendingUp, ArrowUpRight, Bot, Send } from 'lucide-react';
+import { Users, Zap, MessageSquare, TrendingUp, ArrowUpRight, Bot, Send, Shirt } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { AnalyticsData } from '@/lib/types';
 import { useAppStore } from '@/store/app';
@@ -104,6 +104,14 @@ export default function DashboardPage() {
         <h2 className="mb-4 text-base font-semibold text-slate-700">Hızlı Erişim</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
+            {
+              title: 'Ürün Kabini',
+              desc: 'Ürün fotoğrafını AI ile manken çekimine dönüştür · Ekstra',
+              href: '/urun-kabini',
+              color: 'bg-indigo-50 hover:bg-indigo-100',
+              icon: Shirt,
+              textColor: 'text-indigo-700',
+            },
             {
               title: 'İçerik Üret',
               desc: 'Virale araçlarıyla içerik oluştur',

@@ -17,7 +17,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }, [router]);
 
   // Virale tam tuval (kendi header + sol paneli var) → global header ve padding gizli
-  const fullBleed = pathname?.startsWith('/virale');
+  const fullBleed = pathname?.startsWith('/virale') || pathname?.startsWith('/urun-kabini');
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
