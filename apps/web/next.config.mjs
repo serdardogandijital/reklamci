@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Yayında kesintisiz derleme: scripts/deploy.sh yeni derlemeyi ayrı klasöre alıp sonra değiştirir
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   // Rakip analizi/keşif (Meta + AI) 30 sn'yi aşabiliyor; varsayılan proxy 30 sn'de kesiyordu
   // cpus: 1 → küçük sunucuda derleme belleği taşmasın
   experimental: { proxyTimeout: 180_000, cpus: 1 },

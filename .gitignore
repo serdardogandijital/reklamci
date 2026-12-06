@@ -29,3 +29,4 @@ dist/
 .turbo/
 e2e/shots/
 e2e/node_modules/
+.next-*/
