@@ -8,6 +8,7 @@ import {
   Controller,
   Get,
   Post,
+  Param,
   Body,
   Query,
   Req,
@@ -28,7 +29,7 @@ import { InstagramService } from './instagram.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DevOnlyGuard } from '../common/dev-only.guard';
 import { verifyMetaSignature } from '../meta/meta-signature';
-import { graphBase, signState, verifyState, listIgAccounts, upsertIgAccounts } from './meta-graph';
+import { graphBase, signState, verifyState, listIgAccounts, upsertIgAccounts, setPageSubscription } from './meta-graph';
 
 const OAUTH_STATE_COOKIE = 'reklamci_ig_oauth_state';
 const OAUTH_CALLBACK_PATH = '/api/instagram/callback';
@@ -253,6 +254,7 @@ export class InstagramController {
           followersCount: true,
           status: true,
           connectedAt: true,
+          webhookEnabled: true,
         },
         orderBy: { connectedAt: 'desc' },
       });
@@ -262,6 +264,36 @@ export class InstagramController {
       this.logger.error('getAccounts hatası', err);
       throw err;
     }
+  }
+
+  // ─── POST /instagram/accounts/:id/webhook ─────────────────────────────────
+  // Hesap için canlı DM/yorum olaylarını açar/kapatır (sayfa aboneliği).
+  @Post('accounts/:id/webhook')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async setWebhook(
+    @Param('id') id: string,
+    @Body() dto: { enabled?: boolean },
+    @CurrentUser() user: AuthUser,
+  ) {
+    const enabled = dto?.enabled === true;
+    const account = await this.prisma.instagramAccount.findFirst({
+      where: { id, workspaceId: user.workspaceId ?? '' },
+      select: { id: true, facebookPageId: true, accessToken: true },
+    });
+    if (!account) throw new BadRequestException('Hesap bulunamadı.');
+    if (process.env.META_APP_ID) {
+      if (!account.facebookPageId || !account.accessToken) {
+        throw new BadRequestException('Bu hesabın sayfa bağlantısı eksik; hesabı yeniden bağlayın.');
+      }
+      try {
+        await setPageSubscription(account.facebookPageId, account.accessToken, enabled);
+      } catch (err) {
+        throw new BadRequestException(`Meta aboneliği değiştirilemedi: ${(err as Error).message}`);
+      }
+    }
+    await this.prisma.instagramAccount.update({ where: { id }, data: { webhookEnabled: enabled } });
+    return { id, webhookEnabled: enabled };
   }
 
   // ─── GET /instagram/webhook ────────────────────────────────────────────────
@@ -297,7 +329,7 @@ export class InstagramController {
         sender: { id: string };
         recipient: { id: string };
         timestamp?: number;
-        message?: { mid: string; text?: string; attachments?: unknown[] };
+        message?: { mid: string; text?: string; attachments?: unknown[]; is_echo?: boolean };
       }>;
       changes?: Array<{
         field: string;
@@ -327,17 +359,19 @@ export class InstagramController {
         // Hesabı igUserId ile bul
         const account = await this.prisma.instagramAccount.findUnique({
           where: { igUserId },
-          select: { id: true },
+          select: { id: true, webhookEnabled: true },
         });
 
         if (!account) {
           this.logger.warn(`Webhook: igUserId=${igUserId} için hesap bulunamadı`);
           continue;
         }
+        if (!account.webhookEnabled) continue;
+        // Kendi gönderdiğimiz mesajların yankısını işleme
 
         // DM mesajları (messaging array)
         for (const messaging of entry.messaging ?? []) {
-          if (messaging.message) {
+          if (messaging.message && !messaging.message.is_echo && messaging.sender.id !== igUserId) {
             await this.instagramService.handleIncomingDm({
               accountId: account.id,
               senderIgsid: messaging.sender.id,
@@ -350,7 +384,7 @@ export class InstagramController {
 
         // Yorumlar (changes array)
         for (const change of entry.changes ?? []) {
-          if (change.field === 'comments' && change.value) {
+          if (change.field === 'comments' && change.value && change.value.from?.id !== igUserId) {
             const val = change.value;
             await this.instagramService.handleIncomingComment({
               accountId: account.id,

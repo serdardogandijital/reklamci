@@ -90,6 +90,13 @@ function AccountsSection({ connected, error }: { connected: boolean; error: stri
     onSuccess: () => qc.invalidateQueries({ queryKey: ['instagram-accounts'] }),
   });
 
+  const live = useMutation({
+    mutationFn: (v: { id: string; enabled: boolean }) =>
+      api.post(`/instagram/accounts/${v.id}/webhook`, { enabled: v.enabled }).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['instagram-accounts'] }),
+  });
+  const liveError = (live.error as { response?: { data?: { message?: string } } } | null)?.response?.data?.message;
+
   const callbackError = error === 'no_ig_account'
     ? 'Facebook sayfanıza bağlı bir profesyonel Instagram hesabı bulunamadı.'
     : error === 'account_in_use'
@@ -117,6 +124,7 @@ function AccountsSection({ connected, error }: { connected: boolean; error: stri
       {(connect.error || error) && (
         <p role="alert" className="mb-3 text-sm text-red-700">{connect.error?.message ?? callbackError}</p>
       )}
+      {liveError && <p role="alert" className="mb-3 text-sm text-red-700">{liveError}</p>}
       {accounts.length === 0 ? (
         <p className="text-sm text-slate-500">Henüz bağlı hesap yok.</p>
       ) : (
@@ -133,6 +141,16 @@ function AccountsSection({ connected, error }: { connected: boolean; error: stri
                 <p className="font-medium text-slate-900">@{acc.username}</p>
                 <p className="text-xs text-slate-500">{acc.followersCount} takipçi</p>
               </div>
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600" title="Açıkken bu hesaba gelen DM ve yorumlar otomasyonları ve AI Agent'ı tetikler">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-indigo-600"
+                  checked={!!acc.webhookEnabled}
+                  disabled={live.isPending}
+                  onChange={(e) => live.mutate({ id: acc.id, enabled: e.target.checked })}
+                />
+                Canlı olaylar
+              </label>
               <Badge variant="success">Bağlı</Badge>
             </div>
           ))}

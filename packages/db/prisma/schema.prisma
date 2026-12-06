@@ -103,6 +103,7 @@ model InstagramAccount {
   accessToken     String
   tokenExpiresAt  DateTime?
   facebookPageId  String?
+  webhookEnabled  Boolean  @default(false) // canlı DM/yorum olayları bu hesap için açık mı
   fbUserId        String?   // OAuth'u yapan Facebook kullanıcısı (app-scoped) — veri silme için
 
   status          AccountStatus @default(CONNECTED)

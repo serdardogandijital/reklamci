@@ -16,6 +16,7 @@ export interface InstagramAccount {
   followersCount: number;
   profilePicUrl: string | null;
   connected: boolean;
+  webhookEnabled?: boolean;
 }
 
 // ─── Automations ───────────────────────────────────────────────────────────

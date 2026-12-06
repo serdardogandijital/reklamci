@@ -153,3 +153,20 @@ export async function upsertIgAccounts(
   }
   return { imported, skipped };
 }
+
+/**
+ * Hesabın Facebook sayfasını uygulamaya abone eder / abonelikten çıkarır.
+ * Instagram webhook'ları (DM, yorum) yalnız sayfası abone olan hesaplar için gelir.
+ */
+export async function setPageSubscription(pageId: string, pageToken: string, enabled: boolean): Promise<void> {
+  try {
+    await axios.request({
+      method: enabled ? 'POST' : 'DELETE',
+      url: `${graphBase()}/${pageId}/subscribed_apps`,
+      params: { access_token: pageToken, ...(enabled ? { subscribed_fields: 'feed' } : {}) },
+      timeout: 20000,
+    });
+  } catch (err) {
+    throw new Error(metaErrorMessage(err));
+  }
+}
