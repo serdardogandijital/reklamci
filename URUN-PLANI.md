@@ -1,0 +1,37 @@
+# reklamci.ai — ürün yol haritası
+
+Hedef: e-ticaret girişimcisinin dijital ihtiyaçlarını tek portalda karşılamak
+(Instagram yönetimi, içerik, Meta reklam, Trendyol, görsel üretimi). Müşteri kendi
+hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
+
+## Ortak temel
+- [x] Kredi defteri (`credits/`): bakiye, harcama, hata olursa iade, yönetici yüklemesi, hoş geldin kredisi
+- [x] Müşteri anahtarları şifreli saklama (`common/secret-box.ts`, AES-256-GCM)
+- [x] Meta uyum: veri silme / yetki kaldırma, webhook imzası, gönderim güvenlik kapısı
+- [ ] Ödeme (kredi paketi satışı) — sağlayıcı kararı bekliyor
+- [ ] Token yenileme (Meta 60 gün), Redis ayrımı, uzak git deposu
+- [ ] Açılış sayfası + fiyatlandırma + kayıt akışı
+
+## Trendyol (`trendyol/`)
+- [x] Mağaza bağlama (satıcının kendi API anahtarı), ürün senkronu
+- [x] İlan kalite puanı + eksik listesi (ücretsiz)
+- [x] Başlangıç ölçümü (bağlanmadan önceki 30 gün) + günlük ölçüm
+- [x] Etki raporu: önceki/sonraki 7-15-30 gün sipariş, adet, ciro
+- [x] Tek tıkla başlık + açıklama taslağı → onay → Trendyol'a gönderim → durum takibi
+- [ ] Görsel stüdyosu: arka plan değişimi, konsept/stilist çekim (düz ürün) — Ürün Kabini altyapısıyla
+- [ ] Eksik özellik (attribute) doldurma, fiyat/stok uyarıları, soru-cevap analizi
+- [ ] PDF/HTML müşteri raporu ("biz bağlandıktan sonra ne değişti")
+- Sınır: görüntülenme, favori, mağaza ziyareti Trendyol satıcı API'sinde yok
+
+## Instagram
+- [x] Virale: profil optimizasyonu, içerik/reels fikirleri, rakip analizi, içerik analizi
+- [x] Keşif: lead bulucu, rakip istihbaratı, hedef kitle
+- [x] Otomasyon / AI Agent / Inbox / Broadcast (kod hazır, gerçek hesapla test bekliyor)
+- [ ] Tek sayfalık "Profil Karnesi": puan + hatalar + 30 günlük içerik planı
+- [ ] İstatistik paneli (erişim, etkileşim, en iyi gönderiler; `instagram_manage_insights`)
+
+## Meta Ads
+- [ ] Reklam hesabı bağlama (OAuth `ads_management`, `ads_read`)
+- [ ] Raporlama paneli (harcama, ROAS, sonuç maliyeti, kampanya kırılımı)
+- [ ] AI reklam planı → tek tıkla kampanya/reklam seti/reklam oluşturma (taslak, onayla yayınla)
+- [ ] Düzenleme: bütçe, durdur/başlat, kreatif değişimi; haftalık otomatik rapor

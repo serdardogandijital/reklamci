@@ -14,6 +14,8 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { GrowthModule } from './growth/growth.module';
 import { ViraleModule } from './virale/virale.module';
 import { ProspectModule } from './prospect/prospect.module';
+import { CreditsModule } from './credits/credits.module';
+import { TrendyolModule } from './trendyol/trendyol.module';
 import { MetaModule } from './meta/meta.module';
 import { HealthController } from './health.controller';
 
@@ -35,6 +37,8 @@ import { HealthController } from './health.controller';
     ViraleModule,
     ProspectModule,
     MetaModule,
+    CreditsModule,
+    TrendyolModule,
   ],
   controllers: [HealthController],
 })

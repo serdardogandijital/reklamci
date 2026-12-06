@@ -15,6 +15,7 @@ import {
   Settings,
   Radar,
   Shirt,
+  Store,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -22,6 +23,7 @@ const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/virale', icon: Eye, label: 'Virale' },
   { href: '/kesif', icon: Radar, label: 'Keşif' },
+  { href: '/trendyol', icon: Store, label: 'Trendyol' },
   { href: '/urun-kabini', icon: Shirt, label: 'Ürün Kabini' },
   { href: '/ai-agent', icon: Bot, label: 'AI Agent' },
   { href: '/inbox', icon: MessageSquare, label: 'Inbox' },
