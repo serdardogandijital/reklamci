@@ -50,3 +50,15 @@ Kayıt: Chrome eklentisinin GIF kaydı → ffmpeg ile MP4. Altyazı: `e2e/review
 5. Instagram Karnesi → 30 gün → "Karnemi çıkar" — *instagram_manage_insights*
 6. Reklam → hesap seç (sdd) → rapor + AI analiz — *ads_read*
 7. Reklam → ACTIVE bir kampanyada Durdur → Evet → sonra Başlat → Evet (birkaç saniye) — *ads_management*
+
+## Reviewer instructions (forma yapıştırılacak metin)
+
+reklamci.ai is a web SaaS (Turkish UI; English captions in the screencasts). To test:
+1. Go to https://reklamci.ai/signup and create an account with any email and password (no verification needed).
+2. Settings → "Hesaplar" (Accounts) → "Hesap Bağla" (Connect account) → complete Facebook Login for Business with a Facebook user that manages a Page linked to an Instagram professional account and an ad account.
+3. Accounts list (pages_show_list); "Canlı olaylar" (Live events) checkbox subscribes the Page to webhooks (pages_manage_metadata).
+4. "Inbox" → "Instagram'dan çek" (Sync from Instagram) loads Direct conversations; type a reply and press Send (instagram_manage_messages, 24-hour window applies).
+5. "Yorumlar" (Comments) → "Yanıtla" (public reply) or "Özel yanıt" (private reply as DM) on a comment (instagram_manage_comments, instagram_manage_messages).
+6. "Instagram Karnesi" (Instagram report card) → account insights and per-post insights; "Karnemi çıkar" creates an AI summary (instagram_manage_insights).
+7. "Reklam" (Ads) → select an ad account → "hesabı bağla" → performance report (ads_read); edit a campaign's daily budget and click "Kaydet", or "Durdur"/"Başlat" to pause/start (ads_management).
+Do not use the "Demo Hesabıyla Gir" button: the shared demo account cannot connect real accounts.
