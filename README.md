@@ -1,5 +1,7 @@
 # reklamci.ai
 
+[Ürün planı](URUN-PLANI.md)
+
 Instagram odaklı otomasyon + AI agent + CRM platformu (ChatPlace benzeri, **sadece Instagram**).
 
 ## Özellikler
