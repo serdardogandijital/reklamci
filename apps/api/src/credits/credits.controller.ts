@@ -3,11 +3,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { CREDIT_COST, CreditsService } from './credits.service';
-
-function isAdmin(email: string | undefined): boolean {
-  const list = (process.env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return !!email && list.includes(email.toLowerCase());
-}
+import { isAdmin } from './admin';
+import { creditPackages } from '../payments/shopier-packages';
 
 @Controller('credits')
 @UseGuards(JwtAuthGuard)
@@ -25,6 +22,7 @@ export class CreditsController {
       costs: CREDIT_COST,
       history: await this.credits.history(ws),
       isAdmin: isAdmin(user.email),
+      packages: creditPackages(),
     };
   }
 

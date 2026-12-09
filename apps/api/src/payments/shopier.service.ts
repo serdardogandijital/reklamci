@@ -1,0 +1,172 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { createHmac, timingSafeEqual } from 'crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreditsService } from '../credits/credits.service';
+import { creditPackages } from './shopier-packages';
+
+export interface ShopierResult {
+  email?: string;
+  orderid?: string | number;
+  price?: string | number;
+  buyername?: string;
+  buyersurname?: string;
+  productcount?: string | number;
+  productid?: string | number;
+  productlist?: unknown;
+  customernote?: string;
+  istest?: string | number;
+}
+
+const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+
+@Injectable()
+export class ShopierService {
+  private readonly log = new Logger('Shopier');
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly credits: CreditsService,
+  ) {}
+
+  /** OSB imzası: hmac_sha256(res + kullanıcıAdı, şifre). Kimlik yoksa hiçbir bildirim kabul edilmez. */
+  verify(res: string, hash: string): ShopierResult | null {
+    const user = process.env.SHOPIER_OSB_USER;
+    const key = process.env.SHOPIER_OSB_KEY;
+    if (!user || !key || !res || !hash) return null;
+    const expected = Buffer.from(
+      createHmac('sha256', key)
+        .update(res + user)
+        .digest('hex'),
+    );
+    const given = Buffer.from(String(hash).toLowerCase());
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+    try {
+      return JSON.parse(Buffer.from(res, 'base64').toString('utf8')) as ShopierResult;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Siparişteki paketlerin toplam kredisi. Tek paket varsa adet çarpanı uygulanır. */
+  private creditsFor(r: ShopierResult): { ids: string[]; credits: number } {
+    const text = `${r.productid ?? ''} ${typeof r.productlist === 'string' ? r.productlist : JSON.stringify(r.productlist ?? '')}`;
+    const ids = [...new Set(text.match(/\d{5,}/g) ?? [])];
+    const paketler = creditPackages().filter((p) => ids.includes(p.productId));
+    if (paketler.length === 1) {
+      const adet = Math.max(1, Math.trunc(Number(r.productcount) || 1));
+      return { ids, credits: paketler[0].credits * adet };
+    }
+    return { ids, credits: paketler.reduce((t, p) => t + p.credits, 0) };
+  }
+
+  private async findWorkspace(emails: string[]): Promise<string | null> {
+    for (const email of emails) {
+      const m = await this.prisma.workspaceMember.findFirst({
+        where: { user: { email: { equals: email, mode: 'insensitive' } } },
+        orderBy: { createdAt: 'asc' },
+        select: { workspaceId: true },
+      });
+      if (m) return m.workspaceId;
+    }
+    return null;
+  }
+
+  /** Bildirimi işler. Aynı sipariş birden çok kez gelebilir: orderId benzersiz, ikinci gelişte hiçbir şey yapılmaz. */
+  async handle(r: ShopierResult): Promise<void> {
+    const orderId = String(r.orderid ?? '').trim();
+    if (!orderId) return;
+    const email = String(r.email ?? '')
+      .trim()
+      .toLowerCase();
+    const istest = String(r.istest ?? '0') === '1';
+    const { ids, credits } = this.creditsFor(r);
+    // OSB mağazanın tüm siparişlerini bildirir; kredi paketi olmayanları (başka ürün satışları) hiç saklama.
+    if (!credits && !istest) return;
+    const notEpostalari = (String(r.customernote ?? '').match(EMAIL_RE) ?? []).map((e) =>
+      e.toLowerCase(),
+    );
+    const workspaceId =
+      istest || !credits
+        ? null
+        : await this.findWorkspace([email, ...notEpostalari].filter(Boolean));
+    const status = istest ? 'test' : workspaceId ? 'granted' : 'unmatched';
+
+    const kayit = await this.prisma.shopierOrder
+      .create({
+        data: {
+          orderId,
+          email,
+          buyerName: [r.buyername, r.buyersurname].filter(Boolean).join(' ') || null,
+          productIds: ids.join(','),
+          price: r.price != null ? String(r.price) : null,
+          credits,
+          status,
+          workspaceId,
+          raw: JSON.parse(JSON.stringify(r)),
+        },
+      })
+      .catch((e: { code?: string }) => {
+        if (e?.code === 'P2002') return null; // daha önce işlendi
+        throw e;
+      });
+    if (!kayit) return;
+
+    if (status === 'granted' && workspaceId) {
+      try {
+        await this.credits.change(
+          workspaceId,
+          credits,
+          'purchase',
+          `shopier:${orderId}`,
+          `Shopier sipariş ${orderId}`,
+        );
+      } catch (err) {
+        this.log.error(`Shopier ${orderId} kredi yüklenemedi: ${(err as Error).message}`);
+        await this.prisma.shopierOrder.update({
+          where: { orderId },
+          data: { status: 'error', note: (err as Error).message.slice(0, 200) },
+        });
+      }
+    }
+    this.log.log(`Shopier ${orderId}: ${status} (${credits} kredi)`);
+  }
+
+  /** Yönetici: eşleşmeyen siparişi bir kullanıcıya bağlayıp krediyi yükler. */
+  async assign(orderId: string, email: string): Promise<{ balance: number }> {
+    const o = await this.prisma.shopierOrder.findUnique({ where: { orderId } });
+    if (!o || !['unmatched', 'error'].includes(o.status) || o.credits <= 0)
+      throw new Error('Sipariş bağlanabilir durumda değil.');
+    const ws = await this.findWorkspace([email.trim().toLowerCase()]);
+    if (!ws) throw new Error('Bu e-postayla kullanıcı yok.');
+    const done = await this.prisma.shopierOrder.updateMany({
+      where: { orderId, status: o.status },
+      data: { status: 'granted', workspaceId: ws, note: `elle bağlandı: ${email}` },
+    });
+    if (!done.count) throw new Error('Sipariş başka bir işlemle güncellendi.');
+    const balance = await this.credits.change(
+      ws,
+      o.credits,
+      'purchase',
+      `shopier:${orderId}`,
+      `Shopier sipariş ${orderId}`,
+    );
+    return { balance };
+  }
+
+  pending() {
+    return this.prisma.shopierOrder.findMany({
+      where: { status: { in: ['unmatched', 'error'] } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        orderId: true,
+        email: true,
+        buyerName: true,
+        credits: true,
+        status: true,
+        price: true,
+        createdAt: true,
+      },
+    });
+  }
+}

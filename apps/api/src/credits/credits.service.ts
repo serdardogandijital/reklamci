@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export const CREDIT_COST = {
   'trendyol.optimize': 1, // bir ürünün başlık + açıklama önerisi
   'trendyol.audit': 0, // kalite puanı ücretsiz
-  'image.generate': 4, // bir ürün görseli
+  'image.generate': 1, // görsel başına (5 görselli ürün = 5 kredi)
   'instagram.audit': 3, // profil analizi
   'ads.plan': 3, // reklam planı
 } as const;

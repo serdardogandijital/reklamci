@@ -15,6 +15,7 @@ import { GrowthModule } from './growth/growth.module';
 import { ViraleModule } from './virale/virale.module';
 import { ProspectModule } from './prospect/prospect.module';
 import { CreditsModule } from './credits/credits.module';
+import { PaymentsModule } from './payments/payments.module';
 import { TrendyolModule } from './trendyol/trendyol.module';
 import { AdsModule } from './ads/ads.module';
 import { IgReportModule } from './ig-report/ig-report.module';
@@ -41,6 +42,7 @@ import { HealthController } from './health.controller';
     ProspectModule,
     MetaModule,
     CreditsModule,
+    PaymentsModule,
     TrendyolModule,
     AdsModule,
     IgReportModule,

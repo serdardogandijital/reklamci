@@ -52,6 +52,7 @@ model Workspace {
   prospects         Prospect[]
   competitorSnaps   CompetitorSnapshot[]
   creditLedger      CreditLedger[]
+  shopierOrders     ShopierOrder[]
   trendyolStores    TrendyolStore[]
   metaConnection    MetaConnection?
   metaAdAccounts    MetaAdAccount[]
@@ -776,4 +777,24 @@ model MetaAdAccount {
   connectedAt DateTime  @default(now())
 
   @@unique([workspaceId, actId])
+}
+
+// Shopier OSB (otomatik sipariş bildirimi) ile gelen kredi paketi siparişleri
+model ShopierOrder {
+  id          String     @id @default(uuid())
+  orderId     String     @unique
+  email       String
+  buyerName   String?
+  productIds  String     // virgülle
+  price       String?
+  credits     Int        @default(0)
+  status      String     // granted | unmatched | test | error
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  note        String?
+  raw         Json
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([status, createdAt])
 }
