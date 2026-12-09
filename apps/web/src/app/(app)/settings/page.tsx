@@ -12,6 +12,7 @@ import {
   Copy,
   CheckCheck,
   RefreshCw,
+  Coins,
 } from 'lucide-react';
 import { api, connectInstagramAccount } from '@/lib/api';
 import type { Workspace, InstagramAccount } from '@/lib/types';
@@ -22,10 +23,12 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { PageLoader } from '@/components/ui/Spinner';
 import { SerdarHubImport } from '@/components/settings/SerdarHubImport';
+import { CreditsSection } from '@/components/settings/CreditsSection';
 
 type SettingsTab =
   | 'general'
   | 'accounts'
+  | 'credits'
   | 'team'
   | 'api-keys'
   | 'integrations';
@@ -33,6 +36,7 @@ type SettingsTab =
 const settingsTabs: { id: SettingsTab; label: string; icon: React.ElementType }[] = [
   { id: 'general', label: 'Genel', icon: Settings },
   { id: 'accounts', label: 'Hesaplar', icon: Instagram },
+  { id: 'credits', label: 'Krediler', icon: Coins },
   { id: 'team', label: 'Ekip', icon: Users },
   { id: 'api-keys', label: 'API Keys', icon: Key },
   { id: 'integrations', label: 'Entegrasyonlar', icon: Plug },
@@ -259,7 +263,9 @@ function SettingsContent() {
   const params = useSearchParams();
   const igConnected = params.get('ig_connected') === '1';
   const igError = params.get('ig_error');
-  const [activeTab, setActiveTab] = useState<SettingsTab>(igConnected || igError ? 'accounts' : 'general');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    igConnected || igError ? 'accounts' : params.get('tab') === 'credits' ? 'credits' : 'general',
+  );
 
   const { isLoading } = useQuery<Workspace>({
     queryKey: ['workspace'],
@@ -300,6 +306,7 @@ function SettingsContent() {
         <div className="flex-1 min-w-0">
           {activeTab === 'general' && <GeneralSection />}
           {activeTab === 'accounts' && <AccountsSection connected={igConnected} error={igError} />}
+          {activeTab === 'credits' && <CreditsSection />}
           {activeTab === 'team' && <TeamSection />}
           {activeTab === 'api-keys' && <ApiKeysSection />}
           {activeTab === 'integrations' && <IntegrationsSection />}

@@ -20,7 +20,12 @@ export class CreditsController {
   @Get()
   async get(@CurrentUser() user: AuthUser) {
     const ws = user.workspaceId as string;
-    return { balance: await this.credits.balance(ws), costs: CREDIT_COST, history: await this.credits.history(ws) };
+    return {
+      balance: await this.credits.balance(ws),
+      costs: CREDIT_COST,
+      history: await this.credits.history(ws),
+      isAdmin: isAdmin(user.email),
+    };
   }
 
   /** Yönetici: e-postayla bulunan kullanıcının çalışma alanına elle kredi yükler. */

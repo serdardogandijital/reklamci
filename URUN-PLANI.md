@@ -8,6 +8,7 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Kredi defteri (`credits/`): bakiye, harcama, hata olursa iade, yönetici yüklemesi, hoş geldin kredisi
 - [x] Müşteri anahtarları şifreli saklama (`common/secret-box.ts`, AES-256-GCM)
 - [x] Meta uyum: veri silme / yetki kaldırma, webhook imzası, gönderim güvenlik kapısı
+- [x] Ayarlar › Krediler: bakiye, hareketler, yöneticiye elle kredi yükleme (`ADMIN_EMAILS`)
 - [ ] Ödeme (kredi paketi satışı) — sağlayıcı kararı bekliyor
 - [x] Meta token yenileme + IG token sağlık kontrolü (12 saatte bir), Redis ayrımı (6382), özel GitHub deposu
 - [ ] Açılış sayfası + fiyatlandırma + kayıt akışı
@@ -27,8 +28,8 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Virale: profil optimizasyonu, içerik/reels fikirleri, rakip analizi, içerik analizi
 - [x] Keşif: lead bulucu, rakip istihbaratı, hedef kitle
 - [x] Otomasyon / AI Agent / Inbox / Broadcast (kod hazır, gerçek hesapla test bekliyor)
-- [ ] Tek sayfalık "Profil Karnesi": puan + hatalar + 30 günlük içerik planı
-- [ ] İstatistik paneli (erişim, etkileşim, en iyi gönderiler; `instagram_manage_insights`)
+- [x] Tek sayfalık "Profil Karnesi": puan + hatalar + içerik planı (`/karne`)
+- [x] İstatistik paneli (erişim, etkileşim, en iyi gönderiler; `/karne`)
 
 ## Meta Ads
 - [x] Reklam hesabı bağlama (OAuth `ads_management`, `ads_read`; kullanıcı token'ı şifreli) + başlangıç ölçümü
@@ -45,4 +46,6 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 
 ## Meta App Review (6 Ara 2026 başvuru taslağı)
 - [x] 8 izin taslakta + İngilizce açıklamalar (docs/meta-app-review.md)
-- [ ] Her izin için uçtan uca ekran kaydı (Meta girişi + izin verme + özellik), veri işleme formu, inceleyici talimatları + test hesabı, gönder
+- [x] Her izin için ekran kaydı, veri işleme formu, inceleyici talimatları — **7 Ara 2026 gönderildi** (submission 1164850263132575), sonuç bekleniyor
+- [ ] Onay gelince müşteri hesaplarıyla DM / yorum / reklam canlı testi
+- [ ] Doğrudan DM gönderimi Meta #2534037 "iş parçacığı sahibi değil" — IG uygulaması › Ayarlar › Mesajlar › Bağlı araçlar › "Mesajlara erişime izin ver" açık olmalı (yorumdan özel yanıt çalışıyor)
