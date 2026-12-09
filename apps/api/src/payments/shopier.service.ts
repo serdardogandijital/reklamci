@@ -13,6 +13,7 @@ export interface ShopierResult {
   productcount?: string | number;
   productid?: string | number;
   productlist?: unknown;
+  chartdetails?: unknown;
   customernote?: string;
   istest?: string | number;
 }
@@ -47,16 +48,26 @@ export class ShopierService {
     }
   }
 
-  /** Siparişteki paketlerin toplam kredisi. Tek paket varsa adet çarpanı uygulanır. */
+  /** Siparişteki paketlerin toplam kredisi: chartdetails [{id, quantity}] varsa adetli, yoksa productid/productlist. */
   private creditsFor(r: ShopierResult): { ids: string[]; credits: number } {
+    const paketler = new Map(creditPackages().map((p) => [p.productId, p.credits]));
+    const sepet = Array.isArray(r.chartdetails) ? (r.chartdetails as { id?: unknown; quantity?: unknown }[]) : [];
+    if (sepet.length) {
+      const ids = sepet.map((x) => String(x?.id ?? ''));
+      const credits = sepet.reduce(
+        (t, x) => t + (paketler.get(String(x?.id ?? '')) ?? 0) * Math.max(1, Math.trunc(Number(x?.quantity) || 1)),
+        0,
+      );
+      return { ids, credits };
+    }
     const text = `${r.productid ?? ''} ${typeof r.productlist === 'string' ? r.productlist : JSON.stringify(r.productlist ?? '')}`;
     const ids = [...new Set(text.match(/\d{5,}/g) ?? [])];
-    const paketler = creditPackages().filter((p) => ids.includes(p.productId));
-    if (paketler.length === 1) {
+    const bulunan = ids.filter((id) => paketler.has(id));
+    if (bulunan.length === 1) {
       const adet = Math.max(1, Math.trunc(Number(r.productcount) || 1));
-      return { ids, credits: paketler[0].credits * adet };
+      return { ids, credits: (paketler.get(bulunan[0]) ?? 0) * adet };
     }
-    return { ids, credits: paketler.reduce((t, p) => t + p.credits, 0) };
+    return { ids, credits: bulunan.reduce((t, id) => t + (paketler.get(id) ?? 0), 0) };
   }
 
   private async findWorkspace(emails: string[]): Promise<string | null> {
