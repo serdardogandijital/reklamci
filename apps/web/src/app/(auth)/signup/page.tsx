@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { SESSION_TOKEN_KEY } from '@/lib/session';
+import { WELCOME_CREDITS } from '@/components/landing/content';
 import type { AuthResponse } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -30,7 +32,7 @@ export default function SignupPage() {
         email,
         password,
       });
-      localStorage.setItem('reklamci_token', data.accessToken);
+      localStorage.setItem(SESSION_TOKEN_KEY, data.accessToken);
       router.push('/dashboard');
     } catch {
       setError('Kayıt oluşturulamadı. Bu e-posta zaten kullanımda olabilir.');
@@ -44,16 +46,18 @@ export default function SignupPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-black tracking-tight">
+          <Link href="/" className="text-3xl font-black tracking-tight">
             reklamci<span className="text-brand-600">.ai</span>
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">Instagram AI Otomasyon Platformu</p>
+          </Link>
+          <p className="mt-2 text-sm text-slate-500">Instagram, Meta reklam ve Trendyol tek panelde</p>
         </div>
 
         {/* Kart */}
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-lg">
           <h2 className="mb-1 text-xl font-semibold text-slate-900">Ücretsiz Başla</h2>
-          <p className="mb-6 text-sm text-slate-500">14 gün ücretsiz, kart gerekmez</p>
+          <p className="mb-6 text-sm text-slate-500">
+            Kart gerekmez, {WELCOME_CREDITS} hoş geldin kredisi hediye
+          </p>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <Input
@@ -95,8 +99,12 @@ export default function SignupPage() {
 
           <p className="mt-4 text-center text-xs text-slate-400">
             Devam ederek{' '}
-            <span className="underline">Kullanım Şartlarını</span> ve{' '}
-            <span className="underline">Gizlilik Politikasını</span> kabul etmiş olursunuz.
+            <Link href="/sartlar" className="underline hover:text-slate-600">
+              Kullanım Şartlarını
+            </Link> ve{' '}
+            <Link href="/gizlilik" className="underline hover:text-slate-600">
+              Gizlilik Politikasını
+            </Link> kabul etmiş olursunuz.
           </p>
 
           <p className="mt-4 text-center text-sm text-slate-500">

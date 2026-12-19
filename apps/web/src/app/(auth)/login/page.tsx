@@ -67,10 +67,10 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-black tracking-tight">
+          <Link href="/" className="text-3xl font-black tracking-tight">
             reklamci<span className="text-brand-600">.ai</span>
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">Instagram AI Otomasyon Platformu</p>
+          </Link>
+          <p className="mt-2 text-sm text-slate-500">Instagram, Meta reklam ve Trendyol tek panelde</p>
         </div>
 
         {/* Kart */}

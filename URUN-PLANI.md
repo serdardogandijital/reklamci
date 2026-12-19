@@ -12,7 +12,7 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Ödeme: Shopier (ajanszero) kredi paketleri 500 TL→500 · 1.000 TL→1.100 · 2.000 TL→2.200 kredi; Shopier OSB → `POST /api/payments/shopier/osb` e-posta (ya da sipariş notundaki e-posta) ile yükler, eşleşmeyen sipariş Ayarlar › Krediler'de yöneticiye düşer. Env: `SHOPIER_OSB_USER`, `SHOPIER_OSB_KEY`, `SHOPIER_PAKETLER=urunId:kredi:fiyat,...`
 - Görsel üretimi fiyatı: görsel başına 1 kredi
 - [x] Meta token yenileme + IG token sağlık kontrolü (12 saatte bir), Redis ayrımı (6382), özel GitHub deposu
-- [ ] Açılış sayfası + fiyatlandırma + kayıt akışı
+- [x] Açılış sayfası + fiyatlandırma + kayıt akışı (`/`; fiyatlar `components/landing/content.ts`, 19 Ara 2026)
 
 ## Trendyol (`trendyol/`)
 - [x] Mağaza bağlama (satıcının kendi API anahtarı), ürün senkronu
