@@ -54,7 +54,6 @@ export const PACKAGES = [
 export const COSTS = [
   { label: 'Trendyol ilan kalite puanı', credits: 0 },
   { label: 'Trendyol başlık + açıklama önerisi (ürün başına)', credits: 1 },
-  { label: 'Ürün görseli üretimi (görsel başına)', credits: 1 },
   { label: 'Instagram profil karnesi', credits: 3 },
   { label: 'Meta reklam AI analizi', credits: 3 },
 ] as const;
