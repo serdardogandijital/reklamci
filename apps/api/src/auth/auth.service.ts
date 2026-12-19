@@ -1,14 +1,18 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { SignupDto, LoginDto } from './dto';
+import { MailService, mailLayout } from '../mail/mail.service';
 
 @Injectable()
 export class AuthService {
+  private readonly log = new Logger('Auth');
+
   constructor(
     private prisma: PrismaService,
     private jwt: JwtService,
+    private mail: MailService,
   ) {}
 
   async signup(dto: SignupDto) {
@@ -30,7 +34,25 @@ export class AuthService {
       },
     });
 
+    this.sendWelcome(user.email, dto.name);
     return this.issueToken(user.id, user.email, workspace.id);
+  }
+
+  /** Beklenmez, hata fırlatmaz; e-posta anahtarı yoksa sessizce atlanır. */
+  private sendWelcome(email: string, name?: string) {
+    if (!this.mail.enabled) return;
+    const web = (process.env.WEB_URL ?? 'http://localhost:3100').replace(/\/+$/, '');
+    const html = mailLayout(
+      `Hoş geldin${name ? `, ${name}` : ''}!`,
+      [
+        'reklamci.ai hesabın hazır. Başlaman için hesabına 20 hoş geldin kredisi tanımlandı.',
+        'Instagram profil karnesi, Meta reklam analizi ve Trendyol ilan optimizasyonunu panelden hemen deneyebilirsin.',
+      ],
+      { label: 'Panele git', url: `${web}/dashboard` },
+    );
+    this.mail
+      .send({ to: email, subject: 'reklamci.ai’ye hoş geldin', html })
+      .catch((e: Error) => this.log.warn(`Hoş geldin e-postası gönderilemedi: ${e.message}`));
   }
 
   async login(dto: LoginDto) {

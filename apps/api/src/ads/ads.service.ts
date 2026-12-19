@@ -12,7 +12,7 @@ import { Metrics, RawInsight, lastDays, pctChange, toMetrics } from './ads.metri
 const INSIGHT_FIELDS = 'spend,impressions,reach,clicks,ctr,cpc,cpm,frequency,actions,action_values';
 const DAY = 86_400_000;
 
-interface Viewer {
+export interface Viewer {
   workspaceId: string;
   email?: string;
 }
@@ -68,7 +68,7 @@ export class AdsService implements OnModuleInit, OnModuleDestroy {
     throw new BadRequestException('Meta hesabı bağlı değil. Ayarlar → Hesaplar üzerinden Facebook ile bağlanın.');
   }
 
-  private async get<T>(v: Viewer, path: string, params: Record<string, string | number> = {}): Promise<T> {
+  async get<T>(v: Viewer, path: string, params: Record<string, string | number> = {}): Promise<T> {
     try {
       return await graphGet<T>(path, await this.token(v), params);
     } catch (err) {
@@ -77,7 +77,7 @@ export class AdsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async post(v: Viewer, path: string, body: Record<string, string | number>): Promise<unknown> {
+  async post(v: Viewer, path: string, body: Record<string, string | number>): Promise<{ id?: string }> {
     try {
       const res = await axios.post(`${graphBase()}/${path}`, null, {
         params: { ...body, access_token: await this.token(v) },
@@ -90,7 +90,7 @@ export class AdsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async account(v: Viewer, id: string) {
+  async account(v: Viewer, id: string) {
     const acc = await this.prisma.metaAdAccount.findFirst({ where: { id, workspaceId: v.workspaceId } });
     if (!acc) throw new NotFoundException('Reklam hesabı bulunamadı.');
     return acc;
@@ -146,7 +146,7 @@ export class AdsService implements OnModuleInit, OnModuleDestroy {
   list(v: Viewer) {
     return this.prisma.metaAdAccount.findMany({
       where: { workspaceId: v.workspaceId },
-      select: { id: true, actId: true, name: true, currency: true, connectedAt: true },
+      select: { id: true, actId: true, name: true, currency: true, connectedAt: true, weeklyReport: true, weeklyReportSentAt: true },
       orderBy: { connectedAt: 'asc' },
     });
   }
@@ -163,7 +163,7 @@ export class AdsService implements OnModuleInit, OnModuleDestroy {
     return JSON.stringify({ since, until });
   }
 
-  private async summary(v: Viewer, actId: string, days: number, endAt = new Date()): Promise<Metrics> {
+  async summary(v: Viewer, actId: string, days: number, endAt = new Date()): Promise<Metrics> {
     const { since, until } = lastDays(days, endAt);
     const res = await this.get<{ data?: RawInsight[] }>(v, `${actId}/insights`, { fields: INSIGHT_FIELDS, time_range: this.range(since, until) });
     return toMetrics(res.data?.[0]);
@@ -241,6 +241,36 @@ export class AdsService implements OnModuleInit, OnModuleDestroy {
     await this.ownCampaign(v, acc.actId, campaignId);
     await this.post(v, campaignId, { daily_budget: amount, ...(validateOnly ? { execution_options: '["validate_only"]' } : {}) });
     return { campaignId, dailyBudget: amount / 100, validated: validateOnly };
+  }
+
+  // ─── reklam setleri ─────────────────────────────────────────────────────
+
+  async adSets(v: Viewer, id: string, campaignId: string) {
+    const acc = await this.account(v, id);
+    await this.ownCampaign(v, acc.actId, campaignId);
+    const res = await this.get<{ data?: any[] }>(v, `${campaignId}/adsets`, {
+      fields: 'id,name,status,effective_status,daily_budget,lifetime_budget',
+      limit: 100,
+    });
+    return (res.data ?? []).map((s) => ({
+      id: s.id as string,
+      name: s.name as string,
+      status: s.status as string,
+      effectiveStatus: s.effective_status as string,
+      dailyBudget: s.daily_budget ? Number(s.daily_budget) / 100 : null,
+      lifetimeBudget: s.lifetime_budget && Number(s.lifetime_budget) > 0 ? Number(s.lifetime_budget) / 100 : null,
+    }));
+  }
+
+  async setAdSetBudget(v: Viewer, id: string, adSetId: string, dailyBudget: number, validateOnly = false) {
+    const acc = await this.account(v, id);
+    const amount = Math.round(Number(dailyBudget) * 100);
+    if (!Number.isFinite(amount) || amount < 100 || amount > 100_000_000) throw new BadRequestException('Günlük bütçe geçersiz.');
+    if (!/^\d+$/.test(adSetId)) throw new BadRequestException('Geçersiz reklam seti.');
+    const s = await this.get<{ account_id?: string }>(v, adSetId, { fields: 'account_id' });
+    if (`act_${s.account_id}` !== acc.actId) throw new ForbiddenException('Bu reklam seti seçili reklam hesabına ait değil.');
+    await this.post(v, adSetId, { daily_budget: amount, ...(validateOnly ? { execution_options: '["validate_only"]' } : {}) });
+    return { adSetId, dailyBudget: amount / 100, validated: validateOnly };
   }
 
   // ─── AI analiz ──────────────────────────────────────────────────────────

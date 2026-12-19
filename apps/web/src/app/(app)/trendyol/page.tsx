@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LayoutGrid, Package, RefreshCw, Sparkles } from 'lucide-react';
+import { LayoutGrid, ListChecks, MessageCircleQuestion, Package, RefreshCw, Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
@@ -10,13 +10,17 @@ import { ConnectStore } from '@/components/trendyol/ConnectStore';
 import { OverviewPanel } from '@/components/trendyol/OverviewPanel';
 import { ProductsPanel } from '@/components/trendyol/ProductsPanel';
 import { ChangesPanel } from '@/components/trendyol/ChangesPanel';
+import { AttributesPanel } from '@/components/trendyol/AttributesPanel';
+import { QnaPanel } from '@/components/trendyol/QnaPanel';
 import { TyOverview, TyStore, apiError } from '@/components/trendyol/types';
 
-type Tab = 'overview' | 'products' | 'changes';
+type Tab = 'overview' | 'products' | 'changes' | 'attributes' | 'qna';
 const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutGrid },
   { id: 'products', label: 'Ürünler', icon: Package },
   { id: 'changes', label: 'İyileştirmeler', icon: Sparkles },
+  { id: 'attributes', label: 'Eksik Özellikler', icon: ListChecks },
+  { id: 'qna', label: 'Sorular', icon: MessageCircleQuestion },
 ];
 
 export default function TrendyolPage() {
@@ -95,6 +99,8 @@ export default function TrendyolPage() {
             <ProductsPanel storeId={storeId} costPerProduct={credits.data?.costs?.['trendyol.optimize'] ?? 1} onDrafted={() => setTab('changes')} />
           )}
           {tab === 'changes' && storeId && <ChangesPanel storeId={storeId} />}
+          {tab === 'attributes' && storeId && <AttributesPanel storeId={storeId} cost={credits.data?.costs?.['trendyol.attributes'] ?? 1} />}
+          {tab === 'qna' && storeId && <QnaPanel storeId={storeId} cost={credits.data?.costs?.['trendyol.qna'] ?? 1} />}
         </>
       )}
     </div>

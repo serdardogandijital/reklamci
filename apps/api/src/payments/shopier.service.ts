@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreditsService } from '../credits/credits.service';
 import { creditPackages } from './shopier-packages';
+import { MailService, mailLayout } from '../mail/mail.service';
 
 export interface ShopierResult {
   email?: string;
@@ -27,7 +28,26 @@ export class ShopierService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly credits: CreditsService,
+    private readonly mail: MailService,
   ) {}
+
+  /** "Kredin yüklendi" e-postası. Beklenmez, asla fırlatmaz; anahtar yoksa atlanır. */
+  private notifyCredited(workspaceId: string, credits: number, balance: number) {
+    if (!this.mail.enabled) return;
+    const web = (process.env.WEB_URL ?? 'http://localhost:3100').replace(/\/+$/, '');
+    this.prisma.workspace
+      .findUnique({ where: { id: workspaceId }, select: { owner: { select: { email: true } } } })
+      .then((ws) => {
+        if (!ws?.owner.email) return;
+        const html = mailLayout(
+          'Kredin yüklendi',
+          [`Hesabına ${credits} kredi yüklendi. Güncel bakiyen: ${balance} kredi.`, 'Teşekkür ederiz!'],
+          { label: 'Panele git', url: `${web}/dashboard` },
+        );
+        return this.mail.send({ to: ws.owner.email, subject: `${credits} kredi hesabına yüklendi`, html });
+      })
+      .catch((e: Error) => this.log.warn(`Kredi e-postası gönderilemedi: ${e.message}`));
+  }
 
   /** OSB imzası: hmac_sha256(res + kullanıcıAdı, şifre). Kimlik yoksa hiçbir bildirim kabul edilmez. */
   verify(res: string, hash: string): ShopierResult | null {
@@ -124,13 +144,14 @@ export class ShopierService {
 
     if (status === 'granted' && workspaceId) {
       try {
-        await this.credits.change(
+        const balance = await this.credits.change(
           workspaceId,
           credits,
           'purchase',
           `shopier:${orderId}`,
           `Shopier sipariş ${orderId}`,
         );
+        this.notifyCredited(workspaceId, credits, balance);
       } catch (err) {
         this.log.error(`Shopier ${orderId} kredi yüklenemedi: ${(err as Error).message}`);
         await this.prisma.shopierOrder.update({
@@ -161,6 +182,7 @@ export class ShopierService {
       `shopier:${orderId}`,
       `Shopier sipariş ${orderId}`,
     );
+    this.notifyCredited(ws, o.credits, balance);
     return { balance };
   }
 

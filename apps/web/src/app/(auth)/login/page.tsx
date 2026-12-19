@@ -14,6 +14,13 @@ const DEMO_PASSWORD = 'demo1234';
 
 function SessionNotice() {
   const searchParams = useSearchParams();
+  if (searchParams.get('reset') === 'ok') {
+    return (
+      <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+        Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.
+      </p>
+    );
+  }
   if (searchParams.get('reason') !== 'session-expired') return null;
 
   return (
@@ -101,6 +108,12 @@ export default function LoginPage() {
               required
               autoComplete="current-password"
             />
+            <Link
+              href="/sifremi-unuttum"
+              className="-mt-2 self-end text-xs font-medium text-brand-600 hover:underline"
+            >
+              Şifremi unuttum
+            </Link>
 
             {error && (
               <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>

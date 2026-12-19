@@ -1,10 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import { FileText } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Spinner } from '@/components/ui/Spinner';
 import { TyImpact, TyOverview, tl } from './types';
+import { AlertsCard } from './AlertsCard';
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -34,6 +37,7 @@ export function OverviewPanel({ data, storeId }: { data: TyOverview; storeId: st
 
   return (
     <div className="flex flex-col gap-5">
+      <AlertsCard storeId={storeId} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Ürün" value={String(data.stats.productCount)} hint={`${data.stats.activeCount} satışta · ${data.stats.zeroStock} stoksuz`} />
         <Stat label="Ortalama ilan puanı" value={`${data.stats.avgScore} / 100`} hint={b ? `Başlangıç: ${b.avgScore}` : undefined} />
@@ -56,7 +60,12 @@ export function OverviewPanel({ data, storeId }: { data: TyOverview; storeId: st
       )}
 
       <Card>
-        <h3 className="mb-1 font-semibold text-slate-900">Etki raporu</h3>
+        <div className="mb-1 flex items-center gap-3">
+          <h3 className="flex-1 font-semibold text-slate-900">Etki raporu</h3>
+          <Link href={`/trendyol/rapor?store=${storeId}`} className="flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-800">
+            <FileText className="h-4 w-4" /> Müşteri raporu (PDF)
+          </Link>
+        </div>
         <p className="mb-3 text-xs text-slate-500">Bağlandığın günden önceki ve sonraki aynı uzunluktaki dönemlerin Trendyol sipariş verisiyle karşılaştırması.</p>
         {impact.isLoading && <Spinner />}
         {impact.data && (

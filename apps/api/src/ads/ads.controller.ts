@@ -66,4 +66,19 @@ export class AdsController {
   ): Promise<unknown> {
     return this.service.setBudget(this.v(user), id, campaignId, Number(dto?.dailyBudget), dto?.validateOnly === true);
   }
+
+  @Get('accounts/:id/campaigns/:campaignId/adsets')
+  adSets(@CurrentUser() user: AuthUser, @Param('id') id: string, @Param('campaignId') campaignId: string): Promise<unknown> {
+    return this.service.adSets(this.v(user), id, campaignId);
+  }
+
+  @Post('accounts/:id/adsets/:adSetId/budget')
+  setAdSetBudget(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('adSetId') adSetId: string,
+    @Body() dto: { dailyBudget?: number; validateOnly?: boolean },
+  ): Promise<unknown> {
+    return this.service.setAdSetBudget(this.v(user), id, adSetId, Number(dto?.dailyBudget), dto?.validateOnly === true);
+  }
 }

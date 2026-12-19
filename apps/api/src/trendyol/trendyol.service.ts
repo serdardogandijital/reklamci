@@ -46,17 +46,17 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
 
   // ─── yardımcılar ────────────────────────────────────────────────────────
 
-  private async store(workspaceId: string, storeId: string) {
+  async store(workspaceId: string, storeId: string) {
     const store = await this.prisma.trendyolStore.findFirst({ where: { id: storeId, workspaceId } });
     if (!store) throw new NotFoundException('Mağaza bulunamadı.');
     return store;
   }
 
-  private creds(store: { sellerId: string; apiKeyEnc: string; apiSecretEnc: string }): TyCreds {
+  creds(store: { sellerId: string; apiKeyEnc: string; apiSecretEnc: string }): TyCreds {
     return { sellerId: store.sellerId, apiKey: open(store.apiKeyEnc), apiSecret: open(store.apiSecretEnc) };
   }
 
-  private fail(err: unknown): never {
+  fail(err: unknown): never {
     if (err instanceof TrendyolApiError) throw new BadRequestException(err.message);
     throw err;
   }
@@ -118,6 +118,7 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
     const attributes = (c.attributes ?? []).map((a) => ({
       attributeId: a.attributeId,
       attributeName: a.attributeName,
+      attributeValueId: a.attributeValueId ?? null,
       attributeValue: a.attributeValue,
     }));
     const { score, issues } = scoreListing({ title: c.title, description: c.description, images, attributes, quantity, onSale });
@@ -155,11 +156,17 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
       this.fail(err);
     }
     const rows = contents.map((c) => this.toRow(storeId, c));
+    const prev = await this.prisma.trendyolProduct.findMany({ where: { storeId }, select: { contentId: true, salePrice: true } });
+    const prevPrice = new Map(prev.map((p) => [p.contentId, p.salePrice]));
     for (const row of rows) {
+      const old = prevPrice.get(row.contentId);
+      // Fiyat bir önceki senkrona göre değiştiyse eski fiyatı sakla (uyarı kartı için)
+      const moved = old != null && row.salePrice != null && Math.abs(old - row.salePrice) >= 0.01;
+      const update = moved ? { ...row, prevSalePrice: old, priceChangedAt: row.syncedAt } : row;
       await this.prisma.trendyolProduct.upsert({
         where: { storeId_contentId: { storeId, contentId: row.contentId } },
         create: row,
-        update: row,
+        update,
       });
     }
     // Trendyol'da artık olmayan ürünleri temizle
@@ -187,7 +194,7 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
         select: {
           id: true, contentId: true, title: true, brand: true, categoryName: true, images: true,
           salePrice: true, quantity: true, onSale: true, score: true, issues: true,
-          changes: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true, after: true, createdAt: true, error: true } },
+          changes: { where: { type: 'CONTENT' }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true, after: true, createdAt: true, error: true } },
         },
       }),
       this.prisma.trendyolProduct.count({ where }),
@@ -377,10 +384,10 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
     return { results, balance: await this.credits.balance(workspaceId) };
   }
 
-  async changes(workspaceId: string, storeId: string, status?: string) {
+  async changes(workspaceId: string, storeId: string, status?: string, type?: string) {
     await this.store(workspaceId, storeId);
     return this.prisma.trendyolChange.findMany({
-      where: { storeId, ...(status ? { status } : {}) },
+      where: { storeId, ...(status ? { status } : {}), ...(type ? { type } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 200,
       include: { product: { select: { title: true, contentId: true, images: true } } },
@@ -389,7 +396,7 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
 
   /** Taslağı elle düzeltme (yayınlamadan önce). */
   async editDraft(workspaceId: string, changeId: string, dto: { title?: string; description?: string }) {
-    const change = await this.prisma.trendyolChange.findFirst({ where: { id: changeId, store: { workspaceId }, status: 'DRAFT' } });
+    const change = await this.prisma.trendyolChange.findFirst({ where: { id: changeId, store: { workspaceId }, status: 'DRAFT', type: 'CONTENT' } });
     if (!change) throw new NotFoundException('Taslak bulunamadı.');
     const after = { ...(change.after as object), ...(dto.title ? { title: dto.title.trim().slice(0, 100) } : {}), ...(dto.description ? { description: dto.description } : {}) };
     return this.prisma.trendyolChange.update({ where: { id: changeId }, data: { after: after as Prisma.InputJsonValue } });
@@ -399,7 +406,7 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
   async apply(workspaceId: string, storeId: string, changeIds: string[]) {
     const store = await this.store(workspaceId, storeId);
     const drafts = await this.prisma.trendyolChange.findMany({
-      where: { storeId, id: { in: changeIds.slice(0, 50) }, status: 'DRAFT' },
+      where: { storeId, id: { in: changeIds.slice(0, 50) }, status: 'DRAFT', type: 'CONTENT' },
       include: { product: { select: { contentId: true } } },
     });
     if (!drafts.length) throw new BadRequestException('Gönderilecek taslak yok.');
@@ -421,7 +428,7 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Gönderilmiş değişikliklerin Trendyol'daki sonucunu yoklar. */
-  async refreshChanges(workspaceId: string, storeId: string) {
+  async refreshChanges(workspaceId: string, storeId: string, type?: string) {
     const store = await this.store(workspaceId, storeId);
     const sent = await this.prisma.trendyolChange.findMany({ where: { storeId, status: 'SENT', batchId: { not: null } }, select: { batchId: true } });
     const batches = [...new Set(sent.map((s) => s.batchId as string))];
@@ -440,6 +447,6 @@ export class TrendyolService implements OnModuleInit, OnModuleDestroy {
         this.logger.warn(`Batch ${batchId} sorgulanamadı: ${(err as Error).message}`);
       }
     }
-    return this.changes(workspaceId, storeId);
+    return this.changes(workspaceId, storeId, undefined, type);
   }
 }

@@ -21,8 +21,8 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Etki raporu: önceki/sonraki 7-15-30 gün sipariş, adet, ciro
 - [x] Tek tıkla başlık + açıklama taslağı → onay → Trendyol'a gönderim → durum takibi
 - [ ] Görsel stüdyosu: arka plan değişimi, konsept/stilist çekim (düz ürün) — Ürün Kabini altyapısıyla
-- [ ] Eksik özellik (attribute) doldurma, fiyat/stok uyarıları, soru-cevap analizi
-- [ ] PDF/HTML müşteri raporu ("biz bağlandıktan sonra ne değişti")
+- [x] Eksik özellik (attribute) doldurma (AI izinli değerden seçer, onayla gönder), fiyat/stok uyarıları, soru-cevap analizi + tek tek onaylı cevap (19 Ara 2026; canlı mağazada yazma denenmedi)
+- [x] Müşteri raporu `/trendyol/rapor` (yazdır → PDF)
 - Sınır: görüntülenme, favori, mağaza ziyareti Trendyol satıcı API'sinde yok
 
 ## Instagram
@@ -36,8 +36,9 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Reklam hesabı bağlama (OAuth `ads_management`, `ads_read`; kullanıcı token'ı şifreli) + başlangıç ölçümü
 - [x] Raporlama paneli (harcama, sonuç, ROAS, günlük grafik, kampanya kırılımı, önceki dönem karşılaştırması)
 - [x] AI analiz (3 kredi) + kampanya durdur/başlat + kampanya bütçesi (CBO) düzenleme
-- [ ] AI reklam planı → tek tıkla kampanya/reklam seti/reklam oluşturma (taslak, onayla yayınla)
-- [ ] Reklam seti bütçesi, kreatif değişimi; haftalık otomatik rapor
+- [x] AI reklam planı → taslak → Meta'da DURAKLATILMIŞ kampanya/reklam seti (+link reklamı) oluşturma (19 Ara 2026; canlı hesapta denenmedi)
+- [x] Reklam seti bütçesi düzenleme; haftalık e-posta raporu (pazartesi 09:00, hesap başına aç/kapa)
+- [ ] Kreatif değişimi
 - Not: başka kullanıcıların reklam hesabı için `ads_management` Advanced Access (App Review) gerekir
 
 
@@ -50,3 +51,9 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Her izin için ekran kaydı, veri işleme formu, inceleyici talimatları — **7 Ara 2026 gönderildi** (submission 1164850263132575), sonuç bekleniyor
 - [ ] Onay gelince müşteri hesaplarıyla DM / yorum / reklam canlı testi
 - [ ] Doğrudan DM gönderimi Meta #2534037 "iş parçacığı sahibi değil" — IG uygulaması › Ayarlar › Mesajlar › Bağlı araçlar › "Mesajlara erişime izin ver" açık olmalı (yorumdan özel yanıt çalışıyor)
+
+## Hesap ve e-posta (19 Ara 2026)
+- [x] Şifremi unuttum / şifre sıfırlama (1 saatlik tek kullanımlık bağlantı), yöneticinin Ayarlar › Krediler'den sıfırlama bağlantısı üretmesi
+- [x] E-posta altyapısı (`mail/`, Resend): hoş geldin, kredi yüklendi, haftalık reklam raporu
+- [ ] **RESEND_API_KEY + MAIL_FROM** sunucuya eklenmeli (reklamci.ai alan adı Resend'de doğrulanmalı); o zamana kadar e-postalar atlanır
+- [ ] Görsel stüdyosu: geçerli OPENAI_API_KEY gerekli (bulunan tüm anahtarlar 401)

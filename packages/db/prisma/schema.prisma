@@ -29,6 +29,7 @@ model User {
 
   memberships WorkspaceMember[]
   ownedWorkspaces Workspace[] @relation("WorkspaceOwner")
+  passwordResetTokens PasswordResetToken[]
 }
 
 enum AuthProvider {
@@ -56,6 +57,7 @@ model Workspace {
   trendyolStores    TrendyolStore[]
   metaConnection    MetaConnection?
   metaAdAccounts    MetaAdAccount[]
+  adDrafts          AdDraft[]
 }
 
 model WorkspaceMember {
@@ -680,6 +682,8 @@ model TrendyolStore {
   products  TrendyolProduct[]
   snapshots TrendyolSnapshot[]
   changes   TrendyolChange[]
+  qnaAnalyses  TrendyolQnaAnalysis[]
+  answerDrafts TrendyolAnswerDraft[]
 
   @@unique([workspaceId, sellerId])
 }
@@ -705,6 +709,8 @@ model TrendyolProduct {
   score         Int?          // 0-100 ilan kalite puanı
   issues        Json          @default("[]")
   syncedAt      DateTime      @default(now())
+  prevSalePrice  Float?    // fiyat değiştiyse bir önceki senkrondaki satış fiyatı
+  priceChangedAt DateTime? // fiyat değişikliğinin tespit edildiği senkron
 
   changes TrendyolChange[]
 
@@ -775,6 +781,9 @@ model MetaAdAccount {
   currency    String    @default("TRY")
   baseline    Json?     // bağlanmadan önceki 30 günün özeti
   connectedAt DateTime  @default(now())
+  weeklyReport       Boolean   @default(true) // pazartesi 09:00 haftalık e-posta raporu
+  weeklyReportSentAt DateTime?
+  drafts             AdDraft[]
 
   @@unique([workspaceId, actId])
 }
@@ -797,4 +806,69 @@ model ShopierOrder {
   updatedAt   DateTime   @updatedAt
 
   @@index([status, createdAt])
+}
+
+// --- şifre sıfırlama
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique // sha256(hex); düz token saklanmaz
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// --- reklam taslakları
+// AI reklam planı → Meta'da duraklatılmış kampanya taslağı
+model AdDraft {
+  id             String        @id @default(uuid())
+  workspaceId    String
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  adAccountId    String
+  adAccount      MetaAdAccount @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  input          Json
+  plan           Json
+  status         String        @default("DRAFT") // DRAFT | PUBLISHED | FAILED
+  metaCampaignId String?
+  result         Json?         // oluşan Meta nesneleri + uyarılar
+  error          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([workspaceId, adAccountId, createdAt])
+}
+
+// --- trendyol ek
+model TrendyolQnaAnalysis {
+  id            String        @id @default(uuid())
+  storeId       String
+  store         TrendyolStore @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  questionCount Int           @default(0)
+  waitingCount  Int           @default(0)
+  themes        Json          @default("[]") // [{title, count, suggestion, examples}]
+  createdAt     DateTime      @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+model TrendyolAnswerDraft {
+  id           String        @id @default(uuid())
+  storeId      String
+  store        TrendyolStore @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  questionId   String        // Trendyol soru id
+  questionText String
+  productName  String?
+  askedAt      DateTime?
+  draft        String
+  status       String        @default("DRAFT") // DRAFT | SENT | FAILED
+  answerId     String?
+  error        String?
+  createdAt    DateTime      @default(now())
+  sentAt       DateTime?
+
+  @@unique([storeId, questionId])
+  @@index([storeId, status])
 }

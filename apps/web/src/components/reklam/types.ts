@@ -49,6 +49,8 @@ export interface AdAccount {
   actId: string;
   name: string;
   currency: string;
+  weeklyReport?: boolean;
+  weeklyReportSentAt?: string | null;
 }
 
 export interface AvailableAccount {

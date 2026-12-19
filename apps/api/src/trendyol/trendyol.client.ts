@@ -33,7 +33,7 @@ export interface TyContent {
   brand?: { name?: string };
   category?: { id?: number; name?: string };
   images?: Array<{ url: string }>;
-  attributes?: Array<{ attributeId: number; attributeName?: string; attributeValue?: string }>;
+  attributes?: Array<{ attributeId: number; attributeName?: string; attributeValueId?: number; attributeValue?: string }>;
   variants?: TyVariant[];
 }
 
@@ -58,7 +58,7 @@ function headers(c: TyCreds) {
   };
 }
 
-async function call<T>(c: TyCreds, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+export async function call<T>(c: TyCreds, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   try {
     const res = await axios.request<T>({ method, url: GW + path, headers: headers(c), data: body, timeout: 45_000 });
     return res.data;

@@ -53,13 +53,13 @@ export class TrendyolController {
   }
 
   @Get('stores/:id/changes')
-  changes(@CurrentUser() user: AuthUser, @Param('id') id: string, @Query('status') status?: string): Promise<unknown> {
-    return this.service.changes(this.ws(user), id, status);
+  changes(@CurrentUser() user: AuthUser, @Param('id') id: string, @Query('status') status?: string, @Query('type') type?: string): Promise<unknown> {
+    return this.service.changes(this.ws(user), id, status, type);
   }
 
   @Post('stores/:id/changes/refresh')
-  refresh(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<unknown> {
-    return this.service.refreshChanges(this.ws(user), id);
+  refresh(@CurrentUser() user: AuthUser, @Param('id') id: string, @Query('type') type?: string): Promise<unknown> {
+    return this.service.refreshChanges(this.ws(user), id, type);
   }
 
   @Post('stores/:id/apply')

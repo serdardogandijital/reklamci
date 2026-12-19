@@ -1,15 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { AdsReport, Campaign, apiError, money, num, resultLabel } from './types';
+import { AdSetRows } from './AdSetRows';
 
 function Row({ c, accountId, currency }: { c: Campaign; accountId: string; currency: string }) {
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState(false);
   const [budget, setBudget] = useState(c.dailyBudget !== null ? String(c.dailyBudget) : '');
   const done = () => qc.invalidateQueries({ queryKey: ['ads-report', accountId] });
   const active = c.status === 'ACTIVE';
@@ -26,9 +29,13 @@ function Row({ c, accountId, currency }: { c: Campaign; accountId: string; curre
   const err = toggle.error ?? saveBudget.error;
 
   return (
+    <Fragment>
     <tr className="border-t border-slate-100 align-top">
       <td className="py-3 pr-3">
-        <p className="max-w-xs truncate font-medium text-slate-900" title={c.name}>{c.name}</p>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex max-w-xs items-center gap-1 text-left font-medium text-slate-900" title={`${c.name} — reklam setlerini göster`}>
+          {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
+          <span className="truncate">{c.name}</span>
+        </button>
         <p className="text-xs text-slate-400">{c.effectiveStatus === 'ACTIVE' ? '🟢 Yayında' : c.effectiveStatus === 'PAUSED' ? '⏸ Duraklatıldı' : c.effectiveStatus}</p>
         {err && <p role="alert" className="mt-1 max-w-xs text-xs text-red-700">{apiError(err)}</p>}
       </td>
@@ -60,6 +67,15 @@ function Row({ c, accountId, currency }: { c: Campaign; accountId: string; curre
         )}
       </td>
     </tr>
+    {open && (
+      <tr className="bg-slate-50/60">
+        <td colSpan={8} className="px-6 py-3">
+          <p className="mb-2 text-xs font-semibold uppercase text-slate-400">Reklam setleri</p>
+          <AdSetRows accountId={accountId} campaignId={c.id} />
+        </td>
+      </tr>
+    )}
+    </Fragment>
   );
 }
 

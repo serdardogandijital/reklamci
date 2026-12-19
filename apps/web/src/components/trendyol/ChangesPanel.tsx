@@ -70,9 +70,9 @@ export function ChangesPanel({ storeId }: { storeId: string }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const key = ['trendyol-changes', storeId];
 
-  const list = useQuery({ queryKey: key, queryFn: () => api.get(`/trendyol/stores/${storeId}/changes`).then((r) => r.data as TyChange[]) });
+  const list = useQuery({ queryKey: key, queryFn: () => api.get(`/trendyol/stores/${storeId}/changes?type=CONTENT`).then((r) => r.data as TyChange[]) });
   const refresh = useMutation({
-    mutationFn: () => api.post(`/trendyol/stores/${storeId}/changes/refresh`).then((r) => r.data as TyChange[]),
+    mutationFn: () => api.post(`/trendyol/stores/${storeId}/changes/refresh?type=CONTENT`).then((r) => r.data as TyChange[]),
     onSuccess: (data) => qc.setQueryData(key, data),
   });
   const apply = useMutation({

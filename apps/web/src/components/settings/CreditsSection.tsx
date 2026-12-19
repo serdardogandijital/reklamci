@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { PageLoader } from '@/components/ui/Spinner';
+import { AdminResetLink } from './AdminResetLink';
 
 interface LedgerRow {
   id: string;
@@ -274,6 +275,7 @@ export function CreditsSection() {
 
       {data.isAdmin && <PendingOrders />}
       {data.isAdmin && <GrantForm />}
+      {data.isAdmin && <AdminResetLink />}
 
       <Card>
         <h2 className="mb-4 font-semibold text-slate-900">Hareketler</h2>

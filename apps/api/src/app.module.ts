@@ -21,6 +21,7 @@ import { AdsModule } from './ads/ads.module';
 import { IgReportModule } from './ig-report/ig-report.module';
 import { CommentsModule } from './comments/comments.module';
 import { MetaModule } from './meta/meta.module';
+import { MailModule } from './mail/mail.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -28,6 +29,7 @@ import { HealthController } from './health.controller';
     ConfigModule.forRoot({ isGlobal: true }),
     EventEmitterModule.forRoot(),
     PrismaModule,
+    MailModule,
     AuthModule,
     WorkspaceModule,
     InstagramModule,
