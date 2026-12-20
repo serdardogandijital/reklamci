@@ -10,6 +10,7 @@ export const CREDIT_COST = {
   'image.generate': 1, // görsel başına (5 görselli ürün = 5 kredi)
   'instagram.audit': 3, // profil analizi
   'ads.plan': 3, // reklam planı
+  'radar.scan': 5, // rakip reklam taraması (en çok 5 marka) + AI çözümleme
 } as const;
 export type CreditReason = keyof typeof CREDIT_COST | 'grant' | 'purchase' | 'refund' | 'welcome';
 

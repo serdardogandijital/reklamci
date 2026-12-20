@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { graphGet } from '../instagram/meta-graph';
 import { isSystemAdmin } from '../instagram/serdarhub.controller';
 import { askJson } from './ai';
+import { buildXlsx } from '../common/xlsx';
 import {
   BdProfile,
   ProfileMetrics,
@@ -586,6 +587,32 @@ export class ProspectService {
         .join(','),
     );
     return '﻿' + [head.join(','), ...lines].join('\n');
+  }
+
+  /** Lead listesi — Excel (.xlsx) */
+  async xlsx(workspaceId: string, listName?: string): Promise<Buffer> {
+    const rows = await this.list(workspaceId, { listName });
+    return buildXlsx(
+      'Lead listesi',
+      ['Kullanıcı', 'İsim', 'Takipçi', 'Etkileşim %', 'Haftalık paylaşım', 'Son paylaşım', 'E-posta', 'Telefon', 'Web', 'Liste', 'Durum', 'Kaynak', 'Not', 'Profil'],
+      rows.map((r) => [
+        r.username,
+        r.name,
+        r.followers,
+        r.engagementRate,
+        r.postsPerWeek,
+        r.lastPostAt?.toISOString().slice(0, 10),
+        r.publicEmail,
+        r.publicPhone,
+        r.website,
+        r.listName,
+        r.status,
+        r.sourceDetail ? `${r.source} ${r.sourceDetail}` : r.source,
+        r.notes,
+        `https://instagram.com/${r.username}`,
+      ]),
+      [20, 22, 10, 11, 10, 12, 28, 15, 28, 16, 12, 18, 30, 34],
+    );
   }
 }
 

@@ -49,3 +49,14 @@ export async function connectInstagramAccount() {
     throw new Error(typeof message === 'string' ? message : 'Instagram bağlantısı başlatılamadı.');
   }
 }
+
+/** Kimlikli GET ile dosya indirir (Excel/CSV). */
+export async function downloadFile(path: string, filename: string, params?: Record<string, unknown>) {
+  const res = await api.get(path, { params, responseType: 'blob' });
+  const url = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

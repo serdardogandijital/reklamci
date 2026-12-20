@@ -22,6 +22,7 @@ import { IgReportModule } from './ig-report/ig-report.module';
 import { CommentsModule } from './comments/comments.module';
 import { MetaModule } from './meta/meta.module';
 import { MailModule } from './mail/mail.module';
+import { AdRadarModule } from './ad-radar/ad-radar.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -49,6 +50,7 @@ import { HealthController } from './health.controller';
     AdsModule,
     IgReportModule,
     CommentsModule,
+    AdRadarModule,
   ],
   controllers: [HealthController],
 })

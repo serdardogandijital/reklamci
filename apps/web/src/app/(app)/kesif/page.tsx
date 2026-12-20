@@ -1,18 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import { Radar, Crosshair, Target, ListChecks } from 'lucide-react';
+import { Radar, Crosshair, Target, ListChecks, ScanSearch } from 'lucide-react';
 import { useAppStore } from '@/store/app';
 import { LeadFinder } from '@/components/kesif/LeadFinder';
 import { CompetitorPanel } from '@/components/kesif/CompetitorPanel';
 import { AudiencePanel } from '@/components/kesif/AudiencePanel';
 import { ProspectList } from '@/components/kesif/ProspectList';
+import { AdRadarPanel } from '@/components/kesif/AdRadarPanel';
 
-type Tab = 'leads' | 'competitor' | 'audience' | 'list';
+type Tab = 'leads' | 'competitor' | 'radar' | 'audience' | 'list';
 
 const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'leads', label: 'Lead Bulucu', icon: Radar },
   { id: 'competitor', label: 'Rakip Analizi', icon: Crosshair },
+  { id: 'radar', label: 'Reklam Radarı', icon: ScanSearch },
   { id: 'audience', label: 'Hedef Kitle', icon: Target },
   { id: 'list', label: 'Listem', icon: ListChecks },
 ];
@@ -26,7 +28,7 @@ export default function KesifPage() {
     <div className="mx-auto max-w-6xl p-6">
       <div className="mb-5">
         <h1 className="text-2xl font-bold text-slate-900">Keşif</h1>
-        <p className="text-sm text-slate-500">İşletme bul, rakibi çöz, rakibin kitlesine reklamla ulaş. Kaynak: resmi Meta Graph API.</p>
+        <p className="text-sm text-slate-500">İşletme bul, rakibi ve rakibin reklamlarını çöz, kitlesine reklamla ulaş.</p>
       </div>
 
       {accounts.length === 0 && (
@@ -61,6 +63,7 @@ export default function KesifPage() {
           }}
         />
       </div>
+      {tab === 'radar' && <AdRadarPanel />}
       <div hidden={tab !== 'audience'}>
         <AudiencePanel presetTerms={presetTerms} />
       </div>

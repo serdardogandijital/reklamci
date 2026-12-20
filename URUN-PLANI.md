@@ -29,6 +29,9 @@ hesaplarını bağlar, kredi ile kullanır, platformun etkisini rakamla görür.
 - [x] Virale: profil optimizasyonu, içerik/reels fikirleri, rakip analizi, içerik analizi
 - [x] Keşif: lead bulucu, rakip istihbaratı, hedef kitle
 - [x] Otomasyon / AI Agent / Inbox / Broadcast (kod hazır, gerçek hesapla test bekliyor)
+- [x] Reklam Radarı (Keşif › Reklam Radarı, 20 Ara 2026): rakip markaların Meta Reklam Kütüphanesi reklamları (ScrapeCreators) → AI ile hook/teklif/açı çözümleme, kazanan puanı (yayında kalma + kopya + gösterim sırası), kazanan haritası, içgörü + reklam fikirleri, Excel indirme · 5 kredi/tarama. **Sunucuya `SCRAPECREATORS_API_KEY` eklenmeli** (yoksa canlıda "henüz etkin değil" der)
+- [x] Lead listesi Excel (.xlsx) indirme (bağımlılıksız `common/xlsx.ts`)
+- [ ] Kreatif Turnuvası (yerel reklam-panel'de çalışıyor; App Review onayından sonra taşınacak)
 - [x] Tek sayfalık "Profil Karnesi": puan + hatalar + içerik planı (`/karne`)
 - [x] İstatistik paneli (erişim, etkileşim, en iyi gönderiler; `/karne`)
 

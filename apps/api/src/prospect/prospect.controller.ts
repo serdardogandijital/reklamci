@@ -21,6 +21,7 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser, AuthUser } from '../auth/current-user.decorator';
 import { ProspectService } from './prospect.service';
+import { XLSX_MIME } from '../common/xlsx';
 
 function ws(user: AuthUser): string {
   if (!user?.workspaceId) throw new BadRequestException('Workspace bulunamadı.');
@@ -148,6 +149,15 @@ export class ProspectController {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="lead-listesi.csv"`);
     res.send(csv);
+  }
+
+  /** GET /api/prospect/export.xlsx — Excel */
+  @Get('export.xlsx')
+  async exportXlsx(@Query('listName') listName: string | undefined, @CurrentUser() user: AuthUser, @Res() res: Response) {
+    const buf = await this.svc.xlsx(ws(user), optString(listName, 80));
+    res.setHeader('Content-Type', XLSX_MIME);
+    res.setHeader('Content-Disposition', `attachment; filename="lead-listesi.xlsx"`);
+    res.send(buf);
   }
 
   /** PATCH /api/prospect/:id — durum / not / liste */

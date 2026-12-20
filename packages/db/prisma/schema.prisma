@@ -58,6 +58,7 @@ model Workspace {
   metaConnection    MetaConnection?
   metaAdAccounts    MetaAdAccount[]
   adDrafts          AdDraft[]
+  adRadarScans      AdRadarScan[]
 }
 
 model WorkspaceMember {
@@ -871,4 +872,26 @@ model TrendyolAnswerDraft {
 
   @@unique([storeId, questionId])
   @@index([storeId, status])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Reklam Radarı — rakip markaların Meta Reklam Kütüphanesi taraması + AI çözümleme
+// ─────────────────────────────────────────────────────────────
+model AdRadarScan {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brands      Json      // [{ pageId, name, image }]
+  country     String    @default("TR")
+  myContext   String?
+  status      String    @default("RUNNING") // RUNNING | DONE | FAILED
+  stage       String?   // kullanıcıya gösterilen adım
+  adCount     Int       @default(0)
+  ads         Json?     // çözümlenmiş reklamlar
+  analysis    Json?     // teklif kümeleri, içgörüler, reklam fikirleri
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
 }

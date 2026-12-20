@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Trash2, ListChecks } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, downloadFile } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -67,16 +67,11 @@ export function ProspectList() {
     },
   });
 
-  const exportCsv = useMutation({
-    mutationFn: async () => {
-      const res = await api.get('/prospect/export.csv', { params: { listName: listName || undefined }, responseType: 'blob' });
-      const url = URL.createObjectURL(res.data as Blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `lead-${listName || 'tum'}-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    },
+  const exportFile = useMutation({
+    mutationFn: (ext: 'csv' | 'xlsx') =>
+      downloadFile(`/prospect/export.${ext}`, `lead-${listName || 'tum'}-${new Date().toISOString().slice(0, 10)}.${ext}`, {
+        listName: listName || undefined,
+      }),
   });
 
   const data = rows.data ?? [];
@@ -108,8 +103,11 @@ export function ProspectList() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <Button size="sm" variant="secondary" loading={exportCsv.isPending} disabled={!data.length} onClick={() => exportCsv.mutate()}>
-            <Download className="h-4 w-4" /> CSV
+          <Button size="sm" variant="secondary" loading={exportFile.isPending && exportFile.variables === 'xlsx'} disabled={!data.length} onClick={() => exportFile.mutate('xlsx')}>
+            <Download className="h-4 w-4" /> Excel
+          </Button>
+          <Button size="sm" variant="ghost" loading={exportFile.isPending && exportFile.variables === 'csv'} disabled={!data.length} onClick={() => exportFile.mutate('csv')}>
+            CSV
           </Button>
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
@@ -121,7 +119,7 @@ export function ProspectList() {
         </div>
       </Card>
 
-      <ErrorBox error={rows.error ?? patch.error ?? remove.error ?? exportCsv.error} />
+      <ErrorBox error={rows.error ?? patch.error ?? remove.error ?? exportFile.error} />
 
       {rows.isLoading ? (
         <PageLoader />
