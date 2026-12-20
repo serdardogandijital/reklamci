@@ -67,6 +67,18 @@ describe('ad-radar-followers', () => {
     expect(filterLeads(rows, { includeWithoutEmail: true }, true).map((r) => r.username)).toEqual(['ayse', 'mehmet', 'elif']);
   });
 
+  it('filterLeads: q ad, kullanıcı adı, e-posta, telefon ve rakip adında arar', () => {
+    const rows = [
+      lead('ayse', { fullName: 'Ayşe Kaya', email: 'ayse@firma.com', phone: '+905551112233' }),
+      lead('mehmet', { fullName: 'Mehmet Taş', email: 'mehmet@gmail.com', phone: null, phoneSource: 'none' }),
+    ];
+    expect(filterLeads(rows, { q: 'ayşe' }).map((r) => r.username)).toEqual(['ayse']);
+    expect(filterLeads(rows, { q: 'Gmail' }).map((r) => r.username)).toEqual(['mehmet']);
+    expect(filterLeads(rows, { q: '555111' }).map((r) => r.username)).toEqual(['ayse']);
+    expect(filterLeads(rows, { q: 'MAVİ' }).map((r) => r.username)).toEqual(['ayse', 'mehmet']);
+    expect(filterLeads(rows, { q: 'kimse' })).toHaveLength(0);
+  });
+
   it('followersCsv: BOM, CRLF, başlık sırası, formül koruması, telefon dokunulmaz', () => {
     const csv = followersCsv([lead('ayse', { fullName: '=cmd()' })]);
     expect(csv.startsWith('\uFEFF' + CSV_CORE_HEADERS.join(','))).toBe(true);

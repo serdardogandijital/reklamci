@@ -31,6 +31,7 @@ export function parseFilters(q: Record<string, unknown>): LeadFilters {
   const emailType = typeof q.emailType === 'string' ? (q.emailType as EmailType | 'all') : undefined;
   const minConfidence = typeof q.minConfidence === 'string' && CONFIDENCES.includes(q.minConfidence as Confidence) ? (q.minConfidence as Confidence) : undefined;
   return {
+    q: typeof q.q === 'string' ? q.q.trim().slice(0, 80) : undefined,
     hasEmail: bool(q.hasEmail),
     hasPhone: bool(q.hasPhone),
     hasWebsite: bool(q.hasWebsite),

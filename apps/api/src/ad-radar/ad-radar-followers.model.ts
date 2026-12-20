@@ -112,6 +112,8 @@ export function makeLead(
 }
 
 export interface LeadFilters {
+  /** Serbest arama: ad, kullanıcı adı, e-posta, telefon, web sitesi ve rakip adında birlikte arar. */
+  q?: string;
   hasEmail?: boolean;
   hasPhone?: boolean;
   hasWebsite?: boolean;
@@ -132,6 +134,7 @@ export function filterLeads(leads: FollowerLead[], f: LeadFilters, forExport = f
   const q = (f.usernameContains ?? '').trim().toLocaleLowerCase('tr');
   const bioQ = (f.bioContains ?? '').trim().toLocaleLowerCase('tr');
   const cityQ = (f.city ?? '').trim().toLocaleLowerCase('tr');
+  const anyQ = (f.q ?? '').trim().toLocaleLowerCase('tr');
   const minRank = f.minConfidence ? CONFIDENCE_RANK[f.minConfidence] : 0;
   const exportEmail = forExport && !f.includeWithoutEmail;
 
@@ -145,6 +148,12 @@ export function filterLeads(leads: FollowerLead[], f: LeadFilters, forExport = f
     if (q && !l.username.toLocaleLowerCase('tr').includes(q)) return false;
     if (bioQ && !(l.bio ?? '').toLocaleLowerCase('tr').includes(bioQ)) return false;
     if (cityQ && !(l.city ?? '').toLocaleLowerCase('tr').includes(cityQ)) return false;
+    if (
+      anyQ &&
+      ![l.fullName, l.username, l.email, l.phone, l.website, l.competitorName].some((v) =>
+        (v ?? '').toLocaleLowerCase('tr').includes(anyQ),
+      )
+    ) return false;
     if (f.followersMin !== undefined && (l.followers ?? 0) < f.followersMin) return false;
     if (f.followersMax !== undefined && (l.followers ?? 0) > f.followersMax) return false;
     if (f.isBusiness !== undefined && l.isBusiness !== f.isBusiness) return false;

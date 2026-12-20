@@ -8,7 +8,7 @@ import { CompetitorPanel } from '@/components/kesif/CompetitorPanel';
 import { AudiencePanel } from '@/components/kesif/AudiencePanel';
 import { ProspectList } from '@/components/kesif/ProspectList';
 import { AdRadarPanel } from '@/components/kesif/AdRadarPanel';
-import { FollowerRadarPanel } from '@/components/kesif/FollowerRadarPanel';
+import { CompetitorLeadsPanel } from '@/features/reklam-radari/CompetitorLeadsPanel';
 
 type Tab = 'leads' | 'competitor' | 'radar' | 'audience' | 'list';
 
@@ -89,7 +89,7 @@ export default function KesifPage() {
           <div hidden={radarTab !== 'ads'}>
             <AdRadarPanel />
           </div>
-          {radarTab === 'followers' && <FollowerRadarPanel />}
+          {radarTab === 'followers' && <CompetitorLeadsPanel />}
         </>
       )}
       <div hidden={tab !== 'audience'}>
