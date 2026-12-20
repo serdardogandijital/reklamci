@@ -15,6 +15,7 @@ import {
   type FollowerLead,
 } from './ad-radar-followers.model';
 import { normalizePhone, normalizeProfile } from './ad-radar-followers.source';
+import { profileIdFromHtml } from './instagram-web';
 
 function lead(username: string, patch: Partial<FollowerLead> = {}): FollowerLead {
   const base = makeLead(
@@ -108,5 +109,11 @@ describe('ad-radar-followers', () => {
     });
     expect(p).toMatchObject({ fullName: 'Ayşe Kaya', email: 'satis@leather.com', phone: '+905321112233', emailSource: 'profile', phoneSource: 'profile', isBusiness: true, followers: 1234 });
     expect(normalizePhone('wa.me/905331234567')).toBe('+905331234567');
+  });
+
+  it('web kaynağı: SSR profil HTML inden rakip kullanıcı kimliğini (pk) çıkarır', () => {
+    const html = '{"props":{"id":"3661908","page_logging":{"params":{"page_id":"profilePage_3661908","profile_id":"3661908"}}}}';
+    expect(profileIdFromHtml(html)).toBe('3661908');
+    expect(profileIdFromHtml('<html>yok</html>')).toBeNull();
   });
 });

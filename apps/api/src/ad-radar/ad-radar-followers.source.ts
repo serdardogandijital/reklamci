@@ -9,6 +9,7 @@
 import axios from 'axios';
 import { extractPublicContact } from '../prospect/metrics';
 import { type EmailSource, type FollowerProfileData, EMPTY_PROFILE } from './ad-radar-followers.model';
+import { IgWebError, igFetchFollowers, igFindWebsiteEmail, igProfileByPk, instagramWebConfigured } from './instagram-web';
 
 const APIFY_ACTOR = 'apify~instagram-followers-following-scraper';
 const SC_BASE = 'https://api.scrapecreators.com';
@@ -24,11 +25,12 @@ function scKey(): string | null {
 }
 
 export function followersConfigured(): boolean {
-  return (!!apifyToken() && !!scKey()) || process.env.NODE_ENV !== 'production';
+  return instagramWebConfigured() || (!!apifyToken() && !!scKey()) || process.env.NODE_ENV !== 'production';
 }
 
 export function missingFollowerKeys(): string[] {
-  const missing: string[] = [];
+  if (instagramWebConfigured()) return [];
+  const missing: string[] = ['INSTAGRAM_SESSION_ID'];
   if (!apifyToken()) missing.push('APIFY_TOKEN');
   if (!scKey()) missing.push('SCRAPECREATORS_API_KEY');
   return missing;
@@ -38,6 +40,8 @@ export interface RawFollower {
   username: string;
   fullName: string | null;
   isVerified: boolean;
+  /** Instagram sayısal kullanıcı kimliği (profil GraphQL zenginleştirmesi için). */
+  pk?: string | null;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -53,6 +57,15 @@ function apifyError(err: unknown): FollowerSourceError {
 
 /** Rakibin takipçi listesini çeker (Apify senkron çalıştırma). */
 export async function fetchFollowers(username: string, limit: number): Promise<RawFollower[]> {
+  if (instagramWebConfigured()) {
+    try {
+      const rows = await igFetchFollowers(username, limit);
+      return rows.map((r) => ({ username: r.username, fullName: r.fullName, isVerified: r.isVerified, pk: r.pk }));
+    } catch (err) {
+      if (err instanceof IgWebError) throw new FollowerSourceError(err.message);
+      throw err;
+    }
+  }
   const token = apifyToken();
   if (!token) return mockFollowers(username, limit);
   let data: unknown;
@@ -158,7 +171,23 @@ async function scGet<T>(path: string, params: Record<string, string>): Promise<T
 }
 
 /** Takipçinin herkese açık profilini çeker; e-posta yoksa ve site varsa isteğe bağlı olarak siteden e-posta arar. */
-export async function enrichFollower(username: string, deep: boolean, isVerified = false): Promise<FollowerProfileData> {
+export async function enrichFollower(username: string, deep: boolean, isVerified = false, pk?: string | null): Promise<FollowerProfileData> {
+  if (instagramWebConfigured()) {
+    if (!pk) return { ...EMPTY_PROFILE, isVerified };
+    try {
+      const user = await igProfileByPk(pk, username);
+      let profile = normalizeProfile(user);
+      profile.isVerified = profile.isVerified || isVerified;
+      if (deep && !profile.email && profile.website) {
+        const found = await igFindWebsiteEmail(profile.website);
+        if (found) profile = { ...profile, email: found.email, emailSource: 'website', emailSourceUrl: found.sourceUrl };
+      }
+      return profile;
+    } catch (err) {
+      if (err instanceof IgWebError) throw new FollowerSourceError(err.message);
+      throw err;
+    }
+  }
   if (!scKey()) return mockProfile(username, isVerified);
   const res = await scGet<Record<string, unknown>>('/v1/instagram/profile', { handle: username, trim: 'true' });
   const data = (res.data ?? res) as Record<string, unknown>;

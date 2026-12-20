@@ -106,7 +106,7 @@ export class AdRadarFollowersService {
       const leads = await mapLimit(raw, ENRICH_CONCURRENCY, async (r) => {
         let profile: FollowerProfileData = EMPTY_PROFILE;
         try {
-          profile = await enrichFollower(r.username, deep, r.isVerified);
+          profile = await enrichFollower(r.username, deep, r.isVerified, r.pk);
         } catch (err) {
           this.log.warn(`takipçi zenginleştirme @${r.username}: ${err instanceof Error ? err.message : err}`);
         }
