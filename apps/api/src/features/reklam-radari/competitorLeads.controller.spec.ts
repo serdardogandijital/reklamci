@@ -12,6 +12,7 @@ import { join } from 'path';
 import type { ExecutionContext, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
+import { AdRadarModule } from '../../ad-radar/ad-radar.module';
 import { CompetitorLeadsController } from './competitorLeads.controller';
 import { LEAD_CORE_CSV_HEADERS, LEAD_CSV_MIME, LEAD_XLSX_MIME } from './leadExport';
 
@@ -98,6 +99,11 @@ const get = (path: string) => fetch(`${baseUrl}${path}`);
 const today = () => new Date().toISOString().slice(0, 10);
 
 describe('Rakip takipçi uçları — uçtan uca (controller + competitorFollowers + leadExport)', () => {
+  it('AdRadarModule, CompetitorLeadsController\'ı kaydeder (uçlar uygulamada erişilebilir)', () => {
+    const controllers = Reflect.getMetadata('controllers', AdRadarModule) as unknown[];
+    expect(controllers).toContain(CompetitorLeadsController);
+  });
+
   it('GET /api/ad-radar/competitors/leads: takipçileri sağlayıcıdan çeker, filtreler ve önbelleğe alır', async () => {
     const res = await get('/api/ad-radar/competitors/leads?competitor=@Mavi');
     expect(res.status).toBe(200);
