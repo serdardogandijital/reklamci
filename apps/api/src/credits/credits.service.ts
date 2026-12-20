@@ -11,6 +11,7 @@ export const CREDIT_COST = {
   'instagram.audit': 3, // profil analizi
   'ads.plan': 3, // reklam planı
   'radar.scan': 5, // rakip reklam taraması (en çok 5 marka) + AI çözümleme
+  'radar.followers': 5, // rakip takipçi listesi + e-posta/telefon zenginleştirme
 } as const;
 export type CreditReason = keyof typeof CREDIT_COST | 'grant' | 'purchase' | 'refund' | 'welcome';
 

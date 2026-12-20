@@ -59,6 +59,7 @@ model Workspace {
   metaAdAccounts    MetaAdAccount[]
   adDrafts          AdDraft[]
   adRadarScans      AdRadarScan[]
+  adRadarFollowerScans AdRadarFollowerScan[]
 }
 
 model WorkspaceMember {
@@ -892,6 +893,25 @@ model AdRadarScan {
   error       String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+}
+
+model AdRadarFollowerScan {
+  id              String    @id @default(uuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  competitorName  String
+  igUsername      String
+  limit           Int       @default(100)
+  deep            Boolean   @default(false)
+  status          String    @default("RUNNING") // RUNNING | DONE | FAILED
+  stage           String?
+  followerCount   Int       @default(0)
+  followers       Json?     // FollowerLead[]
+  error           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([workspaceId, createdAt])
 }

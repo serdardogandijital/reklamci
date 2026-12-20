@@ -78,12 +78,13 @@ function colName(i: number): string {
   return s;
 }
 
-/** Formül enjeksiyonunu (=, +, -, @ ile başlayan metin) etkisizleştirir. */
+/** Formül enjeksiyonunu (=, +, -, @ ile başlayan metin) etkisizleştirir. Telefon (+90...) korunur. */
 function safeText(v: string): string {
+  if (/^\+\d[\d\s().-]*$/.test(v)) return v;
   return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
 }
 
-function sheetXml(header: string[], rows: Cell[][], widths: number[]): string {
+function sheetXml(header: string[], rows: Cell[][], widths: number[], autoFilter = false): string {
   const all = [header as Cell[], ...rows];
   const body = all
     .map((row, r) => {
@@ -105,11 +106,19 @@ function sheetXml(header: string[], rows: Cell[][], widths: number[]): string {
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
     (cols ? `<cols>${cols}</cols>` : '') +
-    `<sheetData>${body}</sheetData></worksheet>`
+    `<sheetData>${body}</sheetData>` +
+    (autoFilter && header.length ? `<autoFilter ref="A1:${colName(header.length - 1)}${rows.length + 1}"/>` : '') +
+    '</worksheet>'
   );
 }
 
-export function buildXlsx(sheetName: string, header: string[], rows: Cell[][], widths: number[] = []): Buffer {
+export function buildXlsx(
+  sheetName: string,
+  header: string[],
+  rows: Cell[][],
+  widths: number[] = [],
+  options: { autoFilter?: boolean } = {},
+): Buffer {
   const name = esc(sheetName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sayfa1');
   const f = (n: string, s: string) => ({ name: n, data: Buffer.from(s, 'utf8') });
   return zip([
@@ -146,7 +155,7 @@ export function buildXlsx(sheetName: string, header: string[], rows: Cell[][], w
         '<cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" applyFont="1"/></cellXfs>' +
         '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
     ),
-    f('xl/worksheets/sheet1.xml', sheetXml(header, rows, widths)),
+    f('xl/worksheets/sheet1.xml', sheetXml(header, rows, widths, options.autoFilter === true)),
   ]);
 }
 

@@ -8,6 +8,7 @@ import { CompetitorPanel } from '@/components/kesif/CompetitorPanel';
 import { AudiencePanel } from '@/components/kesif/AudiencePanel';
 import { ProspectList } from '@/components/kesif/ProspectList';
 import { AdRadarPanel } from '@/components/kesif/AdRadarPanel';
+import { FollowerRadarPanel } from '@/components/kesif/FollowerRadarPanel';
 
 type Tab = 'leads' | 'competitor' | 'radar' | 'audience' | 'list';
 
@@ -22,6 +23,7 @@ const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
 export default function KesifPage() {
   const [tab, setTab] = useState<Tab>('leads');
   const [presetTerms, setPresetTerms] = useState<string[]>([]);
+  const [radarTab, setRadarTab] = useState<'ads' | 'followers'>('ads');
   const accounts = useAppStore((s) => s.accounts);
 
   return (
@@ -63,7 +65,33 @@ export default function KesifPage() {
           }}
         />
       </div>
-      {tab === 'radar' && <AdRadarPanel />}
+      {tab === 'radar' && (
+        <>
+          <div className="mb-4 inline-flex gap-1 rounded-lg bg-slate-100 p-1">
+            {(
+              [
+                ['ads', 'Rakip Reklamları'],
+                ['followers', 'Rakip Takipçileri'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRadarTab(id)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  radarTab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div hidden={radarTab !== 'ads'}>
+            <AdRadarPanel />
+          </div>
+          {radarTab === 'followers' && <FollowerRadarPanel />}
+        </>
+      )}
       <div hidden={tab !== 'audience'}>
         <AudiencePanel presetTerms={presetTerms} />
       </div>
